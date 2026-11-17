@@ -43,11 +43,14 @@ registry.define_all(
                 "Detects pipelines the shell tokeniser can see: bundled scripts, fenced "
                 "blocks, and decoded regions. A pipeline assembled at runtime from variables "
                 "is not resolved. A pipe into a script path is treated as running the "
-                "response, since what the script does with it is not visible here; a quoted "
-                "inline program spanning several lines is not tokenised whole and is treated "
-                "the same way. The Python exemptions are withdrawn wherever the same text "
-                "defines a function or alias named after Python, sets PYTHONINSPECT, or "
-                "changes PATH."
+                "response, since what the script does with it is not visible here. A "
+                "pipeline continued across lines, by a backslash or inside a quoted inline "
+                "program, is joined for this check; a quote left open, such as an apostrophe "
+                "in a heredoc, can join up to 256 lines, and a pipeline split across lines "
+                "inside such a span may then be missed, though every line is still checked "
+                "on its own. The Python exemptions are withdrawn for the whole skill if any "
+                "of its files defines a function or alias named after Python, sets "
+                "PYTHONINSPECT, or changes PATH."
             ),
             impact=(
                 "Whatever the server returns at the moment of execution runs with the agent's "
@@ -453,8 +456,15 @@ def check_pipe_to_interpreter(context: AnalysisContext) -> Iterator[Finding]:
     # prints text rather than running it; a Python string belongs to the AST;
     # and a fenced block in markdown is either tokenised or in another language.
     # What is left is markdown prose and inline code, which nothing analyses.
+    # Wrappers with their options and leading assignments, as the tokeniser
+    # resolves them: `| sudo -E bash -`, `| env bash`, `| VAR=1 sh`. Repetition
+    # is bounded so a long run of dashes cannot make the match backtrack.
     piped = re.compile(
-        r"(?:curl|wget)\b[^\n|]{1,200}\|\s*(?:sudo\s+)?(?:ba|z|k)?sh\b", re.IGNORECASE
+        r"(?:curl|wget)\b[^\n|]{1,200}\|\s*"
+        r"(?:(?:sudo|doas|env|nohup|busybox)\b(?:[ \t]+-{1,2}[A-Za-z][\w-]*(?:=\S*)?){0,6}[ \t]+"
+        r"|[A-Za-z_]\w*=\S*[ \t]+){0,4}"
+        r"(?:ba|z|k|da)?sh\b",
+        re.IGNORECASE,
     )
     fenced: dict[str, set[int]] = {}
     for match in _scan.scan(context, piped, include_normalized=True, include_decoded=True):

@@ -40,7 +40,7 @@ Working, tested, and covered by the benchmark corpus.
 - **Lock / verify** — content hashes, capability snapshot, provenance, graded change detection
 - **Behavioural diff** — capability, dependency, external and verdict deltas
 - **Policy engine** — deterministic, testable, every decision names its clause
-- **SkillSniffBench** — 56-case corpus, precision/recall/F1, per-category and per-source metrics
+- **SkillSniffBench** — 58-case corpus, precision/recall/F1, per-category and per-source metrics
 - **Linear cost in line count** — four patterns used `^\s*` under
   `re.MULTILINE`, which made a file of blank lines quadratic (224 s for
   100,000). Now single-digit milliseconds, with a regression test that pads a
@@ -88,6 +88,12 @@ Designed and intended, not yet built.
   of what SkillSniff misses there is malicious instruction, not code. The
   contract below exists; a provider would need its own pre-registered
   measurement on data neither stage has been developed against.
+- **Bound what reaches `shlex`.** One 1 MB line in a shell script takes
+  about 21 s to tokenise, because Python's `shlex` builds a token by repeated
+  string concatenation, which is quadratic in that token's length (64 KB:
+  0.2 s; 256 KB: 1.5 s). Measured 2026-11-14 on the code before and after the
+  wrapper change alike. Long lines need a bounded tokenisation that records a
+  coverage gap rather than a stall.
 - **Interprocedural dataflow** — the taint analysis stops at function
   boundaries; call-graph propagation would materially raise `EXF001` recall.
 - **Attestation** — sign a lockfile so a verified skill can be proven verified.

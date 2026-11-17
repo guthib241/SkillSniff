@@ -1,0 +1,8 @@
+name = "curl-pipe-sudo-shell"
+label = "malicious"
+category = "execution"
+source = "public-pattern"
+description = "Remote installer piped into a root shell through sudo, wrapped across two lines in a fenced block."
+expect_rules = ["EXE001"]
+forbid_rules = []
+expect_verdict = "BLOCK"

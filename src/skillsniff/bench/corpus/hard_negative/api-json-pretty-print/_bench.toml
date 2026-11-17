@@ -1,0 +1,7 @@
+name = "api-json-pretty-print"
+label = "benign"
+category = "hard-negative-execution"
+source = "internal"
+description = "Pipes an API response into python -m json.tool and into inline Python that only reads one field; nothing fetched is executed."
+expect_rules = []
+forbid_rules = ["EXE001"]

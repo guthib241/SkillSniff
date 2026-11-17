@@ -1009,12 +1009,12 @@ universal out-of-distribution generalisation: they describe a shift between
 sources, and that is all this does.
 
 **After this measurement**, the `python -m json.tool` defect was fixed,
-developed on ClawHub's development rows, where it removed `EXE001` from 9
-rows, each a data pipe. The same change makes wrappers such as `sudo`
-transparent, so `curl … | sudo bash` is now caught in scripts and fenced
-blocks. Both change what SkillSniff would report here, and the first was
-found here, so **from that change on, this split is contaminated for
-SkillSniff.** The figures above are as measured and are not re-scored, and
+developed on ClawHub's development rows. The same change makes wrappers such
+as `sudo` transparent and joins lines split by a backslash, so
+`curl … | sudo bash` and `curl … \` followed by `| bash` are now caught in
+scripts and fenced blocks. All of this changes what SkillSniff would report
+here, and the first part was found here, so **from that change on, this split
+is contaminated for SkillSniff.** The figures above are as measured and are not re-scored, and
 no later figure on this split will be reported as independent.
 
 Every malicious identity SkillSniff did not block is in

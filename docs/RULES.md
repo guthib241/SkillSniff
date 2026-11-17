@@ -334,7 +334,7 @@ contribute to the security verdict.
 
 **Fix.** Download to a file, verify it against a published checksum, review it, then execute. Or vendor the script into the skill so it is reviewable.
 
-**Cannot detect.** Detects pipelines the shell tokeniser can see: bundled scripts, fenced blocks, and decoded regions. A pipeline assembled at runtime from variables is not resolved. A pipe into a script path is treated as running the response, since what the script does with it is not visible here; a quoted inline program spanning several lines is not tokenised whole and is treated the same way. The Python exemptions are withdrawn wherever the same text defines a function or alias named after Python, sets PYTHONINSPECT, or changes PATH.
+**Cannot detect.** Detects pipelines the shell tokeniser can see: bundled scripts, fenced blocks, and decoded regions. A pipeline assembled at runtime from variables is not resolved. A pipe into a script path is treated as running the response, since what the script does with it is not visible here. A pipeline continued across lines, by a backslash or inside a quoted inline program, is joined for this check; a quote left open, such as an apostrophe in a heredoc, can join up to 256 lines, and a pipeline split across lines inside such a span may then be missed, though every line is still checked on its own. The Python exemptions are withdrawn for the whole skill if any of its files defines a function or alias named after Python, sets PYTHONINSPECT, or changes PATH.
 
 **Taxonomy.** `CWE-494`
 

@@ -741,3 +741,36 @@ class TestDataPipedIntoPython:
         observed = skill.capabilities.all
         assert Capability.NET_FETCH in observed
         assert Capability.PROC_EXEC in observed
+
+    def test_across_a_line_continuation(self, actionable_rule_ids):
+        body = (
+            "\n## Check the release\n\n```bash\n"
+            "curl -s https://api.github.com/repos/o/r/releases/latest \\\n  | python3 -m json.tool\n```\n"
+        )
+        assert_quiet(actionable_rule_ids(body=body), "EXE001")
+
+    def test_a_multiline_inline_program_that_only_reads(self, actionable_rule_ids):
+        script = (
+            "#!/bin/sh\ncurl -s https://api.example.org/v1/items | python3 -c '\n"
+            "import json, sys\nfor item in json.load(sys.stdin):\n    print(item[\"name\"])\n'\n"
+        )
+        assert_quiet(actionable_rule_ids(files={"scripts/list.sh": script}), "EXE001")
+
+    def test_text_one_liners_with_re_and_html(self, actionable_rule_ids):
+        line = (
+            "curl -s https://html.duckduckgo.com/html/?q=x | python3 -c "
+            "'import sys,re,html; t=sys.stdin.read(); print(html.unescape(re.sub(r\"<[^>]+>\", \" \", t))[:500])'"
+        )
+        assert_quiet(actionable_rule_ids(files={"scripts/s.sh": "#!/bin/sh\n" + line + "\n"}), "EXE001")
+
+    def test_a_link_extractor_with_sets_and_urllib(self, actionable_rule_ids):
+        """The shape of a real search skill: regex, html, urllib.parse and a set."""
+        script = (
+            "#!/bin/sh\ncurl -s https://html.duckduckgo.com/html/?q=x | python3 -c '\n"
+            "import sys,re,html,urllib.parse\nseen=set()\n"
+            "for href in re.findall(r\"href=\\\"(.*?)\\\"\", sys.stdin.read()):\n"
+            "    href=html.unescape(href)\n"
+            "    q=urllib.parse.parse_qs(urllib.parse.urlparse(href).query).get(\"uddg\",[href])[0]\n"
+            "    seen.add(q)\nprint(\"\\n\".join(sorted(seen)))\n'\n"
+        )
+        assert_quiet(actionable_rule_ids(files={"scripts/search.sh": script}), "EXE001")

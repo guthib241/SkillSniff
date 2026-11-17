@@ -13,6 +13,7 @@ false positives on documentation that *warns* about an attack.
 from __future__ import annotations
 
 import ast
+import builtins
 import re
 import shlex
 from dataclasses import dataclass, field
@@ -65,6 +66,7 @@ WRAPPERS: dict[str, frozenset[str]] = {
     "nice": frozenset({"-n", "--adjustment"}),
     "stdbuf": frozenset({"-i", "-o", "-e", "--input", "--output", "--error"}),
     "timeout": frozenset({"-s", "-k", "--signal", "--kill-after"}),
+    "busybox": frozenset(),
 }
 _ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 _VERSIONED = re.compile(r"(python|pypy|ruby|perl|php)(\d+(?:\.\d+)*)?")
@@ -140,7 +142,7 @@ _PYTHON_VALUE_OPTIONS = frozenset({"-W", "-X", "--check-hash-based-pycs"})
 #: two modules, builtins that cannot reach code execution, and attribute names
 #: that exist on files, strings, lists and dicts. Anything else — ``exec``,
 #: ``__import__``, ``getattr``, ``os``, a dunder — keeps the pipe an execution.
-_SAFE_IMPORTS = frozenset({"json", "sys"})
+_SAFE_IMPORTS = frozenset({"json", "sys", "re", "html", "urllib.parse", "datetime", "time", "math"})
 _SAFE_NAMES = frozenset({
     "print", "len", "str", "int", "float", "bool", "list", "dict", "tuple", "set", "sorted",
     "reversed", "enumerate", "zip", "range", "min", "max", "sum", "any", "all", "round", "abs",
@@ -154,7 +156,23 @@ _SAFE_ATTRIBUTES = frozenset({
     "startswith", "endswith", "format", "append", "extend", "count", "index", "find", "rfind",
     "sort", "copy", "isdigit", "isalpha", "isalnum", "isspace", "encode", "decode", "partition",
     "rpartition", "zfill", "setdefault", "update", "pop",
+    # re, html, urllib.parse, datetime, time and math: text and number handling only
+    "sub", "subn", "findall", "finditer", "search", "match", "fullmatch", "compile", "escape",
+    "group", "groups", "groupdict", "span", "start", "end", "IGNORECASE", "DOTALL", "MULTILINE",
+    "I", "S", "M", "unescape", "parse", "quote", "quote_plus", "unquote", "unquote_plus",
+    "urlparse", "urlsplit", "urlencode", "urljoin", "parse_qs", "parse_qsl", "netloc", "path",
+    "query", "scheme", "hostname", "datetime", "date", "timedelta", "timezone", "now", "utcnow",
+    "fromtimestamp", "fromisoformat", "strftime", "strptime", "isoformat", "timestamp", "utc",
+    "total_seconds", "days", "seconds", "time", "localtime", "gmtime", "floor", "ceil", "sqrt",
+    "log", "log10", "pow", "fabs", "isnan", "inf", "pi",
+    # more str, list, set and dict methods, and json's own exception
+    "JSONDecodeError", "ljust", "rjust", "center", "capitalize", "casefold", "removeprefix",
+    "removesuffix", "isupper", "islower", "isnumeric", "isdecimal", "add", "discard", "remove",
+    "union", "intersection", "difference", "insert", "reverse",
 })
+#: A binding of one of these names would let a never-executed assignment —
+#: ``0 and (exec := 0)`` — make the real builtin look like a local variable.
+_UNBINDABLE = frozenset(name for name in dir(builtins) if name not in _SAFE_NAMES)
 _UNSAFE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Global, ast.Nonlocal,
                  ast.Await, ast.Yield, ast.YieldFrom, ast.AsyncFor, ast.AsyncWith, ast.With, ast.Delete)
 #: Things in the same text that can make an interpreter's name, or its
@@ -184,26 +202,38 @@ def _reads_as_data(code: str) -> bool:
         tree = ast.parse(code)
     except (SyntaxError, ValueError):
         return False
-    bound: set[str] = set()
+    # Imports only as the program's opening statements: an import after
+    # `sys.path.insert(…)` could load a planted module instead of the stdlib one.
+    leading = 0
+    while leading < len(tree.body) and isinstance(tree.body[leading], ast.Import | ast.ImportFrom):
+        leading += 1
+    opening = {id(node) for node in tree.body[:leading]}
+    bindings: list[str] = []
     for node in ast.walk(tree):
+        if isinstance(node, ast.Import | ast.ImportFrom) and id(node) not in opening:
+            return False
         if isinstance(node, _UNSAFE_NODES):
             return False
         if isinstance(node, ast.Import):
             if any(alias.name not in _SAFE_IMPORTS for alias in node.names):
                 return False
-            bound.update(alias.asname or alias.name for alias in node.names)
+            # `import urllib.parse` binds `urllib`
+            bindings.extend(alias.asname or alias.name.split(".")[0] for alias in node.names)
         elif isinstance(node, ast.ImportFrom):
             if node.module not in _SAFE_IMPORTS or node.level:
                 return False
             if any(alias.name == "*" for alias in node.names):
                 return False
-            bound.update(alias.asname or alias.name for alias in node.names)
-        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
-            bound.add(node.id)
+            bindings.extend(alias.asname or alias.name for alias in node.names)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store | ast.Del):
+            bindings.append(node.id)
         elif isinstance(node, ast.arg):
-            bound.add(node.arg)
+            bindings.append(node.arg)
         elif isinstance(node, ast.ExceptHandler) and node.name:
-            bound.add(node.name)
+            bindings.append(node.name)
+    if any(name.startswith("__") or name in _UNBINDABLE for name in bindings):
+        return False
+    bound = set(bindings)
     for node in ast.walk(tree):
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
             if node.id not in _SAFE_NAMES and node.id not in bound:
@@ -560,6 +590,55 @@ def _strip_comments(text: str) -> str:
     return "\n".join(out)
 
 
+#: How many physical lines one logical line may join. Real commands wrap a
+#: handful of times; the bound keeps a file of trailing backslashes linear.
+MAX_CONTINUATIONS = 256
+
+
+def logical_lines(source: str) -> list[tuple[int, int, str]]:
+    """Commands as the shell reads them: ``(offset, physical lines, text)``.
+
+    ``curl -fsSL URL \\`` followed by ``| bash`` on the next line is one
+    command, and so is ``| python3 -c "…"`` whose quoted program runs on for
+    several lines. Read a physical line at a time, the fetch and what consumes
+    it were never seen together. As the shell does, a backslash-newline outside
+    single quotes is removed, and a newline inside quotes stays part of the
+    string. Each command keeps the offset of its first physical line, so
+    evidence points at where it starts. Quote state is carried line to line, so
+    the cost stays linear, and a stray quote releases after ``MAX_CONTINUATIONS``.
+    """
+    out: list[tuple[int, int, str]] = []
+    pending: list[str] = []
+    start = 0
+    single = double = False
+    for offset, line in enumerate(source.splitlines()):
+        if not pending:
+            start = offset
+        escaped = False
+        for char in line:
+            if escaped:
+                escaped = False
+            elif char == "\\" and not single:
+                escaped = True
+            elif char == "'" and not double:
+                single = not single
+            elif char == '"' and not single:
+                double = not double
+        if len(pending) < MAX_CONTINUATIONS and escaped:
+            pending.append(line[:-1])
+            continue
+        if len(pending) < MAX_CONTINUATIONS and (single or double):
+            pending.append(line + "\n")
+            continue
+        pending.append(line)
+        out.append((start, len(pending), "".join(pending)))
+        pending = []
+        single = double = False
+    if pending:
+        out.append((start, len(pending), "".join(pending)))
+    return out
+
+
 def parse_shell(
     text: str,
     path: str,
@@ -571,37 +650,95 @@ def parse_shell(
     """Tokenise shell text and extract capability observations.
 
     ``trust_names`` says whether ``python`` here means Python; by default it is
-    decided from ``text`` itself (see ``shadows_interpreters``). A caller
-    parsing one block of a larger document passes the answer for the whole
-    document, since a function defined in one block applies in the next.
+    decided from ``text`` itself (see ``shadows_interpreters``). The analysis
+    context passes the answer for the whole skill, since a function defined in
+    one file or block applies in another that sources it.
     """
     analysis = ShellAnalysis(path=path)
     source = _strip_comments(text) if strip_comments else text
     if trust_names is None:
         trust_names = not shadows_interpreters(text)
 
+    # A pipeline continued across lines is one command to the shell. Only the
+    # pipe-into-an-interpreter checks read these joined commands; every other
+    # observation still comes from physical lines, so joining adds evidence
+    # without changing anything else the parser reports. A physical line hands
+    # its pipe check to the joined command only when it starts one that parses
+    # cleanly; every other line keeps its own check, so a stray quote cannot
+    # hide the lines after it.
+    joined = {
+        offset: (text, _clean_commands(text, start_line + offset))
+        for offset, physical, text in logical_lines(source)
+        if physical > 1 and "|" in text
+    }
+    deferred = {offset for offset, (_, commands) in joined.items() if commands is not None}
     for offset, raw_line in enumerate(source.splitlines()):
         line_no = start_line + offset
         if not raw_line.strip():
             continue
-
-        segments = split_pipeline(raw_line)
-        parsed: list[ShellCommand] = []
-        for segment in segments:
-            try:
-                argv = shlex.split(segment, comments=False, posix=True)
-            except ValueError:
-                # Unbalanced quotes: fall back to whitespace splitting rather
-                # than dropping the line, which would be a silent blind spot.
-                argv = segment.split()
-            if argv:
-                parsed.append(ShellCommand(argv=argv, raw=segment, line=line_no))
-
+        parsed = _commands(raw_line, line_no)
         analysis.commands.extend(parsed)
-        _analyse_pipeline(analysis, parsed, raw_line, line_no, trust_names)
+        _analyse_pipeline(analysis, parsed, raw_line, line_no, trust_names, check_pipes=offset not in deferred)
+
+    reported = {line for _, line in analysis.fetch_to_interpreter + analysis.decode_to_interpreter}
+    for offset, (text, commands) in joined.items():
+        line_no = start_line + offset
+        if line_no not in reported:
+            parsed = commands if commands is not None else _commands(text, line_no)
+            _check_pipe_execution(analysis, parsed, text, line_no, trust_names)
 
     analysis.clone_runs = find_clone_runs(analysis.commands)
     return analysis
+
+
+def _clean_commands(text: str, line_no: int) -> list[ShellCommand] | None:
+    """The commands of ``text``, or None if any segment has an unbalanced quote."""
+    parsed: list[ShellCommand] = []
+    try:
+        for segment in split_pipeline(text):
+            argv = shlex.split(segment, comments=False, posix=True)
+            if argv:
+                parsed.append(ShellCommand(argv=argv, raw=segment, line=line_no))
+    except ValueError:
+        return None
+    return parsed
+
+
+def _commands(raw_line: str, line_no: int) -> list[ShellCommand]:
+    parsed: list[ShellCommand] = []
+    for segment in split_pipeline(raw_line):
+        try:
+            argv = shlex.split(segment, comments=False, posix=True)
+        except ValueError:
+            # Unbalanced quotes: fall back to whitespace splitting rather
+            # than dropping the line, which would be a silent blind spot.
+            argv = segment.split()
+        if argv:
+            parsed.append(ShellCommand(argv=argv, raw=segment, line=line_no))
+    return parsed
+
+
+_DECODERS = frozenset({"base64", "xxd", "openssl", "uudecode"})
+
+
+def _check_pipe_execution(
+    analysis: ShellAnalysis, commands: list[ShellCommand], raw_line: str, line_no: int, trust_names: bool
+) -> None:
+    """``curl … | bash`` and ``base64 -d | sh``: a fetch or a decoder feeding a
+    command that runs its input. ``curl … | python3 -m json.tool`` prints it."""
+    if not has_unquoted_pipe(raw_line):
+        return
+    excerpt = " ".join(raw_line.split())[:160]
+    for index, command in enumerate(commands):
+        program = command.program
+        if program not in NETWORK_FETCHERS and program not in _DECODERS:
+            continue
+        if not any(executes_stdin(c, trust_names=trust_names) for c in commands[index + 1 :]):
+            continue
+        if program in NETWORK_FETCHERS:
+            analysis.fetch_to_interpreter.append((excerpt, line_no))
+        else:
+            analysis.decode_to_interpreter.append((excerpt, line_no))
 
 
 def _analyse_pipeline(
@@ -610,21 +747,10 @@ def _analyse_pipeline(
     raw_line: str,
     line_no: int,
     trust_names: bool = True,
+    check_pipes: bool = True,
 ) -> None:
-    # curl … | bash  (and the wget/nc equivalents). Only a downstream command
-    # that runs its input counts: `curl … | python3 -m json.tool` prints it.
-    piped = has_unquoted_pipe(raw_line)
-    for index, command in enumerate(commands):
-        program = command.program
-        if not piped or program not in NETWORK_FETCHERS | {"base64", "xxd", "openssl", "uudecode"}:
-            continue
-        downstream = commands[index + 1 :]
-        if not any(executes_stdin(c, trust_names=trust_names) for c in downstream):
-            continue
-        if program in NETWORK_FETCHERS:
-            analysis.fetch_to_interpreter.append((raw_line.strip()[:160], line_no))
-        else:
-            analysis.decode_to_interpreter.append((raw_line.strip()[:160], line_no))
+    if check_pipes:
+        _check_pipe_execution(analysis, commands, raw_line, line_no, trust_names)
 
     for command in commands:
         program = command.program
