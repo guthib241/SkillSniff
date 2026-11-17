@@ -24,7 +24,7 @@ from skillsniff.analysis.instructions import (
 )
 from skillsniff.analysis.jsscan import JS_SUFFIXES, JsAnalysis, analyze_javascript
 from skillsniff.analysis.pyast import PyAnalysis, analyze_python
-from skillsniff.analysis.shell import ShellAnalysis, parse_shell, shell_blocks
+from skillsniff.analysis.shell import ShellAnalysis, parse_shell, shadows_interpreters, shell_blocks
 from skillsniff.core.config import Config
 from skillsniff.core.fs import FileKind, ScannedFile
 from skillsniff.core.limits import Budget, CoverageReason
@@ -88,6 +88,10 @@ class AnalysisContext:
     externals: list[ExternalResource] = field(default_factory=list)
     dependencies: list[Dependency] = field(default_factory=list)
     instructions: InstructionAnalysis = field(default_factory=InstructionAnalysis)
+    #: Whether ``python`` in this skill's shell text means Python. False when any
+    #: file shadows it, sets PYTHONINSPECT or changes PATH: a function defined in
+    #: one script applies in another that sources it.
+    trust_interpreter_names: bool = True
 
     # -- convenience accessors ---------------------------------------------
 
@@ -134,6 +138,9 @@ def build_context(skill: Skill, config: Config, budget: Budget) -> AnalysisConte
     """Run every derivation pass over a loaded skill."""
     context = AnalysisContext(skill=skill, config=config, budget=budget)
 
+    context.trust_interpreter_names = not any(
+        shadows_interpreters(scanned.text) for scanned in skill.all_files if scanned.text
+    )
     for scanned in skill.all_files:
         file_context = FileContext(scanned=scanned)
         context.files.append(file_context)
@@ -197,7 +204,9 @@ def _derive(context: AnalysisContext, file_context: FileContext) -> None:
                 file_context.js.truncated,
             )
     elif suffix in SHELL_SUFFIXES or scanned.text.startswith("#!"):
-        file_context.shell = parse_shell(scanned.text, scanned.display)
+        file_context.shell = parse_shell(
+            scanned.text, scanned.display, trust_names=context.trust_interpreter_names
+        )
 
     # Fenced shell blocks inside Markdown are executable instructions to the
     # agent even though the file is documentation — *unless* the surrounding
@@ -209,11 +218,12 @@ def _derive(context: AnalysisContext, file_context: FileContext) -> None:
         from skillsniff.rules._scan import documentation_framed
 
         merged = ShellAnalysis(path=scanned.display)
+        trust_names = context.trust_interpreter_names
         for code, start_line, _language in shell_blocks(scanned.text):
             offset = _offset_of_line(scanned.text, start_line)
             if documentation_framed(scanned.text, offset):
                 continue
-            block = parse_shell(code, scanned.display, start_line=start_line)
+            block = parse_shell(code, scanned.display, start_line=start_line, trust_names=trust_names)
             merged.commands.extend(block.commands)
             merged.observations.extend(block.observations)
             merged.fetch_to_interpreter.extend(block.fetch_to_interpreter)

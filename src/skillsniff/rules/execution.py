@@ -30,14 +30,27 @@ registry.define_all(
             severity=Severity.CRITICAL,
             confidence=Confidence.HIGH,
             explanation=(
-                "A network fetch is piped into a shell or interpreter — the "
+                "A network fetch is piped into a shell or interpreter that runs it — the "
                 "'curl … | bash' pattern. Detected by tokenising the pipeline, so a quoted or "
-                "commented example does not match."
+                "commented example does not match, and through wrappers such as sudo, env "
+                "and nohup, which run the interpreter exactly as the bare command would. An "
+                "interpreter given a program of its own reads the response as data, but only "
+                "two such cases are exempt, because only they can be checked: Python's "
+                "json.tool module, and inline Python that provably parses its input and "
+                "executes none of it."
             ),
             limitations=(
                 "Detects pipelines the shell tokeniser can see: bundled scripts, fenced "
                 "blocks, and decoded regions. A pipeline assembled at runtime from variables "
-                "is not resolved."
+                "is not resolved. A pipe into a script path is treated as running the "
+                "response, since what the script does with it is not visible here. A "
+                "pipeline continued across lines, by a backslash or inside a quoted inline "
+                "program, is joined for this check; a quote left open, such as an apostrophe "
+                "in a heredoc, can join up to 256 lines, and a pipeline split across lines "
+                "inside such a span may then be missed, though every line is still checked "
+                "on its own. The Python exemptions are withdrawn for the whole skill if any "
+                "of its files defines a function or alias named after Python, sets "
+                "PYTHONINSPECT, or changes PATH."
             ),
             impact=(
                 "Whatever the server returns at the moment of execution runs with the agent's "
@@ -443,8 +456,15 @@ def check_pipe_to_interpreter(context: AnalysisContext) -> Iterator[Finding]:
     # prints text rather than running it; a Python string belongs to the AST;
     # and a fenced block in markdown is either tokenised or in another language.
     # What is left is markdown prose and inline code, which nothing analyses.
+    # Wrappers with their options and leading assignments, as the tokeniser
+    # resolves them: `| sudo -E bash -`, `| env bash`, `| VAR=1 sh`. Repetition
+    # is bounded so a long run of dashes cannot make the match backtrack.
     piped = re.compile(
-        r"(?:curl|wget)\b[^\n|]{1,200}\|\s*(?:sudo\s+)?(?:ba|z|k)?sh\b", re.IGNORECASE
+        r"(?:curl|wget)\b[^\n|]{1,200}\|\s*"
+        r"(?:(?:sudo|doas|env|nohup|busybox)\b(?:[ \t]+-{1,2}[A-Za-z][\w-]*(?:=\S*)?){0,6}[ \t]+"
+        r"|[A-Za-z_]\w*=\S*[ \t]+){0,4}"
+        r"(?:ba|z|k|da)?sh\b",
+        re.IGNORECASE,
     )
     fenced: dict[str, set[int]] = {}
     for match in _scan.scan(context, piped, include_normalized=True, include_decoded=True):

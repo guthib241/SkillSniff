@@ -160,7 +160,8 @@ of normal cases were blocked and a BLOCK was worth acting on. On
 MaliciousSkillBench's source-disjoint split, 0.090 of benign skills were
 blocked and 49 of 74 blocks were wrong. 33 of them were `EXE001`: vendor
 install scripts piped to a shell, which it blocks by design, and
-`curl … | python -m json.tool`, which executes nothing and is a defect. A
+`curl … | python -m json.tool`, which executes nothing — a defect, since
+fixed, though the figures are not re-scored. A
 REVIEW is weak evidence, since
 three in four normal cases get one; and a clean result is weak evidence of
 anything. Per-rule precision is still unmeasured.
@@ -201,26 +202,33 @@ silently.
 
 ## Performance
 
-Measured on 2026-11-13, Python 3.11.18, x86_64, one core, median of 7 runs.
+Measured on 2026-11-14, Python 3.11.18, x86_64, one core, median of 7 runs.
 Every row is generated and re-measured by `python scripts/perf_table.py`, so
 the table can be reproduced on any machine; absolute times depend on that
-machine. (The previous table, dated 2026-09-09, had no script behind it and its
-inputs are not recoverable, so its rows are not comparable with these; timing
-the code before and after this change on identical inputs shows no regression.)
+machine. Every row is 15–30% slower than on 2026-11-13, including inputs the
+shell changes of that day cannot touch, and that is the machine: on identical
+inputs here, the code before and after those changes times the same (the
+padded script, 302 ms before and 293 ms after; the benchmark corpus, 4.1 and
+4.0 ms per skill). (The table dated 2026-09-09 had no script behind it and its
+inputs are not recoverable, so its rows are not comparable with these.)
 
 | Input shape | Median | Files |
 | --- | --- | --- |
-| Minimal skill (1 file) | 3.4 ms | 1 |
-| Typical skill (10 files, references + script) | 134 ms | 11 |
-| Large skill (70 files, ~2 MB) | 4.9 s | 71 |
-| Archive with 200 entries | 252 ms | 2 |
-| One 1 MB line (padding / minified) | 1.6 s | 2 |
-| 100 encoded regions | 44 ms | 2 |
-| One 1 MB JavaScript file (minified) | 2.8 s | 2 |
-| Script padded with 100,000 blank lines | 205 ms | 2 |
-| Whole 56-case benchmark corpus | 3.4 ms per skill | — |
+| Minimal skill (1 file) | 4.4 ms | 1 |
+| Typical skill (10 files, references + script) | 157 ms | 11 |
+| Large skill (70 files, ~2 MB) | 5.8 s | 71 |
+| Archive with 200 entries | 283 ms | 2 |
+| One 1 MB line (padding / minified) | 1.9 s | 2 |
+| 100 encoded regions | 34 ms | 2 |
+| One 1 MB JavaScript file (minified) | 3.3 s | 2 |
+| Script padded with 100,000 blank lines | 280 ms | 2 |
+| Whole 58-case benchmark corpus | 4.0 ms per skill | — |
 
 Peak RSS across all of the above: ~115 MB.
+
+One shape is far worse and is not in the table: a single 1 MB line inside a
+shell script takes about 21 s, because Python's `shlex` tokenises one long
+token in quadratic time. The roadmap records it.
 
 Cost scales with total *bytes of text*, not file count: the dominant work is
 Unicode normalisation and pattern matching over each file's projections. A 1 MB

@@ -29,21 +29,24 @@ is that it reports how often it is wrong. Three kinds of entry appear below:
 
 ## SkillSniffBench — the self-authored corpus
 
-Measured 2026-11-13, SkillSniff 0.2.0, Python 3.11.18, one core. Reproduce with
+Measured 2026-11-14, SkillSniff 0.2.0, Python 3.11.18, one core. Reproduce with
 `python -m skillsniff benchmark`. Timing is the median of 7 runs; counts are exact.
+On the same machine the same day, the code before that day's shell changes ran
+its 56 cases at 4.1 ms per skill, so the rise from the 3.5 ms recorded on
+2026-11-13 is the machine, not the change.
 
 | Claim | Kind | Source |
 |---|---|---|
-| 56 cases | DERIVED | `ls src/skillsniff/bench/corpus/*/ \| wc -l` — 35 malicious, 4 benign, 17 hard negatives |
-| 35 true positives | MEASURED | `python -m skillsniff benchmark` |
-| 21 true negatives | MEASURED | same (4 benign + 17 hard negatives) |
+| 58 cases | DERIVED | `ls src/skillsniff/bench/corpus/*/ \| wc -l` — 36 malicious, 4 benign, 18 hard negatives |
+| 36 true positives | MEASURED | `python -m skillsniff benchmark` |
+| 22 true negatives | MEASURED | same (4 benign + 18 hard negatives) |
 | precision 1.000 | MEASURED | same |
 | recall 1.000 | MEASURED | same |
 | F1 1.000 | MEASURED | same |
 | false-positive rate 0.000 | MEASURED | same |
 | false-negative rate 0.000 | MEASURED | same |
-| ~0.21 s total | MEASURED | same; 7 runs gave 189–224 ms |
-| 3.5 ms median per skill | MEASURED | same; 7 runs gave 3.2–3.8 ms |
+| ~0.25 s total | MEASURED | same; 7 runs gave 223–317 ms |
+| 4.0 ms median per skill | MEASURED | same; 7 runs gave 3.6–5.2 ms |
 
 **What these numbers do not mean.** Every case was written by this project
 alongside the rules it exercises. The figures measure self-consistency, not
@@ -171,6 +174,23 @@ Cisco's figures are cited from `cisco-ai-defense/skill-scanner`,
 | Cisco's rules tuned on MaliciousSkillBench's development data | CITED | same document, *How to read these numbers* |
 | Cisco's scanner declares 23 runtime dependencies | DERIVED | `[project].dependencies` in its `pyproject.toml` at `c558c42` |
 | Cisco's CLI has no lock, verify, diff or baseline command | DERIVED | subcommands registered in `skill_scanner/cli/cli.py` at `c558c42` |
+
+## ClawHub development split — the EXE001 wrapper and data-pipe change, not a measurement
+
+All 57,338 development rows scanned before the change (`src/` of `1b6f5ec`) and
+after it, with `python scripts/clawhub_dev_scan.py --src … --jsonl train.jsonl
+validation.jsonl --out … --evidence EXE001,EXE002`, then
+`python scripts/clawhub_dev_scan.py --compare before.jsonl after.jsonl`. The
+change was made against these rows, so none of this is a measurement.
+
+| Claim | Kind | Source |
+|---|---|---|
+| `EXE001` fired on 739 rows before | MEASURED | the `--compare` output |
+| `EXE001` lost on 15 rows, every one a data pipe (9 `json.tool` or one-line `json.load`, 6 multi-line inline programs) | MEASURED | same, with each lost excerpt listed |
+| `EXE001` gained on 12 rows: 9 fetch-into-shell through `sudo -E`, `sudo` or `VAR=value` (NodeSource 5 times), 3 pipes into unverifiable Python | MEASURED | same, with each gained excerpt listed |
+| `EXE008` gained on 3 rows and lost on 1 (a heredoc `ExecStart=` line) | MEASURED | rule sets of the two runs, compared per row |
+| Verdict changed on 21 of 57,338 rows; no scan raised in either run | MEASURED | the `--compare` output |
+| Clean rows blocked 1,423 → 1,421; malicious rows blocked 8 → 8 | MEASURED | verdicts of the two runs by ClawScan label |
 
 ## ClawHub development split (train + validation) — not a measurement
 
