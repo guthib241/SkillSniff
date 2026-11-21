@@ -328,7 +328,10 @@ contribute to the security verdict.
 
 ## Configuration and policy
 
-`.skillsniff.toml`, discovered by walking up from the scan target:
+`.skillsniff.toml`, read from where you run the tool or from above what you
+scan, and **never from inside a skill**: what is being scanned does not get to
+configure its own scan. A configuration file passed over for that reason is
+named on stderr, and so is one that narrows a scan.
 
 ```toml
 [skillsniff]

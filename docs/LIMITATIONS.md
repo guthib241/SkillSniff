@@ -200,6 +200,16 @@ sample system prompt is not instructing the agent — but an author who knows
 this can reach for it. The finding is still printed; nothing is dropped
 silently.
 
+## Configuration is trusted
+
+A configuration file found above the scan target, or in the directory you run
+from, is trusted, and it can turn rules off. That is announced on stderr every
+time it narrows a scan, but a planted file in a directory you choose to stand
+in, or in a parent directory you do not control, still takes effect. Standing
+inside an untrusted tree and scanning it is the case to avoid; `--no-config`
+ignores discovery altogether. JSON and SARIF output do not carry the
+announcement.
+
 ## Change control: lock, verify, approve, guard
 
 - **A lockfile does not cover what the scanner does not read.** `lock` hashes

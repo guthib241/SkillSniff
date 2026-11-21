@@ -7,6 +7,23 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- **A scanned skill could configure its own scan.** Configuration discovery
+  began inside the scan target, so a skill that shipped `.skillsniff.toml`
+  (or `skillsniff.toml`, or a `[tool.skillsniff]` table) with an `ignore` list
+  turned its own `BLOCK`, with two critical findings, into `CLEAR` with exit
+  status 0. One planted file switched the scanner off, for `scan`, `inspect`,
+  `lock`, `verify`, `diff` and the new `approve`; a malformed one aborted the
+  scan with a usage error instead. Configuration is now read only from where
+  the tool is run or from above what it scans: never from a directory that is
+  a skill or is inside one, and from the target directory itself only when it
+  is the working directory or above it. A file passed over is named on
+  stderr with the `--config` that would use it, and a configuration that is
+  used and narrows the scan is announced too. **This changes behaviour for a
+  repository that is itself one skill**: its own configuration file is no
+  longer discovered and must be passed with `--config`. Found while designing
+  the model-review layer, by asking what a configuration key that sends data
+  out would mean if the artifact could set it.
+
 - **One huge line in a shell script stalled the scan.** Three quadratics sat
   in the shell tokeniser. Python's `shlex` builds each token by repeated
   concatenation, so a single 1 MB word took about 21 s. A line of many

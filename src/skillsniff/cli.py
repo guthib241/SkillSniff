@@ -22,6 +22,7 @@ from typing import Any
 from skillsniff import __version__
 from skillsniff.core.config import Config, discover, load_file
 from skillsniff.core.errors import ConfigError, SkillSniffError, UsageError
+from skillsniff.core.fs import DEFAULT_EXCLUDES
 from skillsniff.core.limits import Limits
 from skillsniff.model.finding import Severity
 
@@ -228,7 +229,15 @@ def resolve_config(args: argparse.Namespace) -> Config:
         config = Config()
     else:
         target = getattr(args, "path", None) or getattr(args, "new", None) or Path(".")
-        config = discover(Path(target))
+        passed_over: list[Path] = []
+        config = discover(Path(target), ignored=passed_over)
+        for found in passed_over:
+            print(
+                f"skillsniff: not using the configuration file at {found}: it is part of what is "
+                f"being scanned. To use it, pass --config {found}",
+                file=sys.stderr,
+            )
+        _announce_loosening(config)
 
     if getattr(args, "select", None):
         config.select = tuple(_split_all(args.select))
@@ -273,6 +282,31 @@ def resolve_config(args: argparse.Namespace) -> Config:
         config.limits = Limits(**{**current, **changes})
 
     return config
+
+
+def _announce_loosening(config: Config) -> None:
+    """Say so, on stderr, when a discovered configuration narrows what a scan looks at.
+
+    A configuration found on the way up from a scan is trusted, but a person
+    reading a clean result should not have to remember that one exists.
+    """
+    if config.source is None:
+        return
+    parts: list[str] = []
+    if config.ignore:
+        parts.append("ignores " + ", ".join(config.ignore))
+    if config.select:
+        parts.append("runs only " + ", ".join(config.select))
+    extra = [pattern for pattern in config.exclude if pattern not in DEFAULT_EXCLUDES]
+    if extra:
+        parts.append("excludes " + ", ".join(extra))
+    if config.baseline is not None:
+        parts.append(f"applies the baseline {config.baseline}")
+    if not config.expand_archives:
+        parts.append("does not look inside archives")
+    if parts:
+        print(f"skillsniff: configuration {config.source} is in effect: it {'; '.join(parts)}",
+              file=sys.stderr)
 
 
 def _parse_severity(value: str, flag: str) -> Severity:
