@@ -180,6 +180,11 @@ jobs:
       # bar, not merely the default one.
       - name: Reference skills must be clean under --strict
         run: python -m skillsniff scan ./examples/skills --no-color --strict
+
+      # This repository uses its own approval guard: a reference skill that
+      # changes without being re-approved fails here, whatever a scan says.
+      - name: Reference skills must be approved at their current content
+        run: python -m skillsniff guard ./examples/skills --no-color
       - uses: github/codeql-action/upload-sarif@v3
         if: always()
         continue-on-error: true

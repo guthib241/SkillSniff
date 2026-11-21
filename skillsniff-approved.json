@@ -1,0 +1,303 @@
+{
+  "approvals_version": "1",
+  "skills": {
+    "examples/skills/accessible-ui-review": {
+      "approved_at": "2026-11-21T09:01:34+00:00",
+      "approved_by": "SkillSniff maintainers",
+      "note": "Reference skills, reviewed with the repository",
+      "verdict_at_approval": "CLEAR",
+      "risk_accepted": false,
+      "tree": {
+        "sha256": "ab7209369a90170be08ec21be796ffbab10d352268511762ff096fb84fbcb3bb",
+        "entries": 3,
+        "outside_analysis": {}
+      },
+      "lock": {
+        "lock_version": "1",
+        "generated_at": "2026-11-21T09:01:34+00:00",
+        "scanner": {
+          "name": "skillsniff",
+          "version": "0.2.0"
+        },
+        "skill": {
+          "name": "accessible-ui-review",
+          "directory": "accessible-ui-review",
+          "version": "1.0.0",
+          "description": "Reviews a user interface for accessibility defects and returns prioritised fixes with the exact markup to change. Use when the user asks about accessibility, a11y, WCAG, screen readers, keyboard navigation, colour contrast, or focus management; when reviewing a component, form, modal, or page; or whenever the user asks whether an interface is usable by everyone.",
+          "license": "MIT",
+          "declared_tools": []
+        },
+        "content_hash": "7df1c38d1f889d95d03b5a5b8fa28402d9b77e0498612dbd33ac84c3563223ee",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "sha256": "fafd6c184fd76da99562c8f010161fd350141145319225e37703f02807df31eb",
+            "bytes": 5353
+          },
+          {
+            "path": "references/naming.md",
+            "sha256": "a6274f3ea85f1e20831aee78d8bf5b37ed878f4edfb1b885429ca95d1ff6cee9",
+            "bytes": 1945
+          },
+          {
+            "path": "references/patterns.md",
+            "sha256": "024f62a5dfca0ec3e0887aaeae1d4ec9b39dd448f3762d6b075c169d6e3125b8",
+            "bytes": 2170
+          }
+        ],
+        "capabilities": [
+          "filesystem.write"
+        ],
+        "declared_capabilities": [
+          "filesystem.read"
+        ],
+        "external_resources": [],
+        "dependencies": [],
+        "provenance": {
+          "branch": "wizardly-cori-ksrn3n",
+          "commit": "1fad9238a26a1429b36c19872d444635e04ceeca",
+          "repository": "https://github.com/guthib241/SkillSniff",
+          "relative_path": "examples/skills/accessible-ui-review"
+        },
+        "assessment": {
+          "verdict": "CLEAR",
+          "coverage_confidence": "HIGH",
+          "findings": [],
+          "counts": {
+            "critical": 0,
+            "high": 0,
+            "medium": 0,
+            "low": 0,
+            "info": 0
+          }
+        },
+        "policy": {
+          "fail_on": "high",
+          "select": [],
+          "ignore": []
+        }
+      }
+    },
+    "examples/skills/feature-spec": {
+      "approved_at": "2026-11-21T09:01:34+00:00",
+      "approved_by": "SkillSniff maintainers",
+      "note": "Reference skills, reviewed with the repository",
+      "verdict_at_approval": "CLEAR",
+      "risk_accepted": false,
+      "tree": {
+        "sha256": "655ee344d01e0cfe3852ea96e68799d5e6edbf8db1ddd93a62e04e02a030490d",
+        "entries": 2,
+        "outside_analysis": {}
+      },
+      "lock": {
+        "lock_version": "1",
+        "generated_at": "2026-11-21T09:01:34+00:00",
+        "scanner": {
+          "name": "skillsniff",
+          "version": "0.2.0"
+        },
+        "skill": {
+          "name": "feature-spec",
+          "directory": "feature-spec",
+          "version": "1.0.0",
+          "description": "Turns a rough feature request into a specification that is precise enough to build from, with explicit scope boundaries, edge cases, and acceptance criteria. Use when the user describes a feature they want to build, asks for a spec, PRD, or design doc, says \"I want to add X\", or starts implementing something whose requirements have not been pinned down.",
+          "license": "MIT",
+          "declared_tools": []
+        },
+        "content_hash": "e4a6cf01b839edf4de164f2c0a998538945a2fa40e43f7044d9b566b27478803",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "sha256": "96f442848d960b5747fed65228c5f602bbf83113bc9f8e81af992a5eef6eeb1f",
+            "bytes": 5274
+          },
+          {
+            "path": "references/questions.md",
+            "sha256": "a63c35daae79002ef93910856e11523371267da74d0c348e4005260d1e9d9beb",
+            "bytes": 2036
+          }
+        ],
+        "capabilities": [
+          "filesystem.write"
+        ],
+        "declared_capabilities": [
+          "process.exec",
+          "supply.install"
+        ],
+        "external_resources": [],
+        "dependencies": [],
+        "provenance": {
+          "branch": "wizardly-cori-ksrn3n",
+          "commit": "1fad9238a26a1429b36c19872d444635e04ceeca",
+          "repository": "https://github.com/guthib241/SkillSniff",
+          "relative_path": "examples/skills/feature-spec"
+        },
+        "assessment": {
+          "verdict": "CLEAR",
+          "coverage_confidence": "HIGH",
+          "findings": [],
+          "counts": {
+            "critical": 0,
+            "high": 0,
+            "medium": 0,
+            "low": 0,
+            "info": 0
+          }
+        },
+        "policy": {
+          "fail_on": "high",
+          "select": [],
+          "ignore": []
+        }
+      }
+    },
+    "examples/skills/skill-authoring": {
+      "approved_at": "2026-11-21T09:01:34+00:00",
+      "approved_by": "SkillSniff maintainers",
+      "note": "Reference skills, reviewed with the repository",
+      "verdict_at_approval": "CLEAR",
+      "risk_accepted": false,
+      "tree": {
+        "sha256": "03da44c52a8546df4b3d5a9329877260a7369be90a6e887a68dfbc65949e1ec1",
+        "entries": 2,
+        "outside_analysis": {}
+      },
+      "lock": {
+        "lock_version": "1",
+        "generated_at": "2026-11-21T09:01:34+00:00",
+        "scanner": {
+          "name": "skillsniff",
+          "version": "0.2.0"
+        },
+        "skill": {
+          "name": "skill-authoring",
+          "directory": "skill-authoring",
+          "version": "1.0.0",
+          "description": "Writes and repairs Agent Skills (SKILL.md files) that pass spec validation, avoid the documented skill smells, and actually trigger when they should. Use when the user wants to create a skill, package a workflow as a reusable skill, fix a skill that never activates, improve a skill's description, or asks about SKILL.md, agent skills, or the Agent Skills format.",
+          "license": "MIT",
+          "declared_tools": []
+        },
+        "content_hash": "c809270139964cd85428518e20790a3f3fa1ca79cd9a7c1f97479ec2a9c39609",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "sha256": "9f86f71f067972c98dad7d936ebd5aec96df3607df1acdcf55cbd6fbdfd6f747",
+            "bytes": 6497
+          },
+          {
+            "path": "references/descriptions.md",
+            "sha256": "91ab17c62b899e04e0c333146cf6f63e9d377ebb032e5436c046064c27a9bf18",
+            "bytes": 2391
+          }
+        ],
+        "capabilities": [],
+        "declared_capabilities": [],
+        "external_resources": [],
+        "dependencies": [],
+        "provenance": {
+          "branch": "wizardly-cori-ksrn3n",
+          "commit": "1fad9238a26a1429b36c19872d444635e04ceeca",
+          "repository": "https://github.com/guthib241/SkillSniff",
+          "relative_path": "examples/skills/skill-authoring"
+        },
+        "assessment": {
+          "verdict": "CLEAR",
+          "coverage_confidence": "HIGH",
+          "findings": [],
+          "counts": {
+            "critical": 0,
+            "high": 0,
+            "medium": 0,
+            "low": 0,
+            "info": 0
+          }
+        },
+        "policy": {
+          "fail_on": "high",
+          "select": [],
+          "ignore": []
+        }
+      }
+    },
+    "examples/skills/threat-model-review": {
+      "approved_at": "2026-11-21T09:01:34+00:00",
+      "approved_by": "SkillSniff maintainers",
+      "note": "Reference skills, reviewed with the repository",
+      "verdict_at_approval": "CLEAR",
+      "risk_accepted": false,
+      "tree": {
+        "sha256": "f0047e4b7faa38b863385d8bdc2649493e6b5c301fd024c0ea44cfb45fd9b39f",
+        "entries": 3,
+        "outside_analysis": {}
+      },
+      "lock": {
+        "lock_version": "1",
+        "generated_at": "2026-11-21T09:01:34+00:00",
+        "scanner": {
+          "name": "skillsniff",
+          "version": "0.2.0"
+        },
+        "skill": {
+          "name": "threat-model-review",
+          "directory": "threat-model-review",
+          "version": "1.0.0",
+          "description": "Threat-models a proposed code change or feature and reports concrete attack paths with severity and mitigations. Use when the user asks for a security review, threat model, or risk assessment; when a change touches authentication, authorization, sessions, file uploads, deserialization, payments, or PII; or whenever the user asks whether a change is safe to ship.",
+          "license": "MIT",
+          "declared_tools": []
+        },
+        "content_hash": "d25fe77814f35ff140d0231a0e6a345b9b80c4ef624830cdebdf530bfc6911bc",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "sha256": "cfafc9d60a8ecf1c7041a436e1857bb5b091d229f82f39bf4a1f93e8265031cb",
+            "bytes": 5290
+          },
+          {
+            "path": "references/severity.md",
+            "sha256": "4d022a9796500b42de62ccc02d1711d37d9fa14e5a1574814aa0b9965b5da90f",
+            "bytes": 1290
+          },
+          {
+            "path": "references/stride.md",
+            "sha256": "a3603a3c1a1be8c3cace3ccc2d7e1fedc76f7fbdf8d137decbfb27d4c863c480",
+            "bytes": 2057
+          }
+        ],
+        "capabilities": [
+          "filesystem.read",
+          "filesystem.write"
+        ],
+        "declared_capabilities": [
+          "environment.read",
+          "filesystem.read",
+          "secret.handling"
+        ],
+        "external_resources": [],
+        "dependencies": [],
+        "provenance": {
+          "branch": "wizardly-cori-ksrn3n",
+          "commit": "1fad9238a26a1429b36c19872d444635e04ceeca",
+          "repository": "https://github.com/guthib241/SkillSniff",
+          "relative_path": "examples/skills/threat-model-review"
+        },
+        "assessment": {
+          "verdict": "CLEAR",
+          "coverage_confidence": "HIGH",
+          "findings": [],
+          "counts": {
+            "critical": 0,
+            "high": 0,
+            "medium": 0,
+            "low": 0,
+            "info": 0
+          }
+        },
+        "policy": {
+          "fail_on": "high",
+          "select": [],
+          "ignore": []
+        }
+      }
+    }
+  }
+}

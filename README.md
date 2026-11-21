@@ -136,10 +136,12 @@ against PyYAML on every document shape a skill can contain.
 | `skillsniff scan PATH` | Analyse a skill, or every skill under a directory |
 | `skillsniff baseline PATH` | Record today's findings so the gate enforces only new work |
 | `skillsniff inspect PATH` | Full trust report: purpose, capabilities, trust graph, coverage |
-| `skillsniff rules` | List the 93-rule catalogue |
+| `skillsniff rules` | List the 94-rule catalogue |
 | `skillsniff explain RULE` | What a rule detects, why it matters, and what it cannot see |
 | `skillsniff lock PATH` | Record the skill's current capabilities, hashes and provenance |
 | `skillsniff verify PATH` | Report meaningful changes since the lockfile |
+| `skillsniff approve PATH` | Record a reviewed skill, exactly as it is now, as approved |
+| `skillsniff guard PATH` | Check that every skill is approved at its current content |
 | `skillsniff diff OLD NEW` | Compare two versions by *behaviour*, not text |
 | `skillsniff policy check PATH --policy P` | Evaluate against policy-as-code |
 | `skillsniff benchmark` | Run the evaluation corpus (source checkout only) |
@@ -261,6 +263,38 @@ $ skillsniff diff v1.2.0 v1.3.0
 `lock` and `verify` do the same across time rather than across versions, and
 grade each change: a new privileged capability is critical, a content edit is
 medium, a capability that disappeared is informational.
+
+### Only approved skills load
+
+A scan is a judgement, and this README is plain about how often that judgement
+is wrong. An approval is a fact: either the bytes on disk are the ones a person
+reviewed, or they are not.
+
+```console
+$ skillsniff approve .claude/skills/release-notes --by "A. Reviewer" --note "SEC-412"
+skillsniff: approved .claude/skills/release-notes  (verdict CLEAR)
+
+$ skillsniff guard .claude/skills
+
+  CHANGED     .claude/skills/release-notes  verdict BLOCK · approved 2026-11-20 by A. Reviewer
+      critical  gained privileged capability 'process.shell'
+          high  now references get.example.tk (suspicious)
+        medium  new file scripts/setup.sh
+      critical  verdict CLEAR to BLOCK
+  APPROVED    .claude/skills/doc-review  verdict CLEAR · approved 2026-11-20 by A. Reviewer
+
+  1 approved · 1 changed · 0 unapproved  (skillsniff-approved.json)
+```
+
+`guard` covers every file in a skill's directory, including the ones scanning
+skips (`node_modules`, `.venv`, files over the size limit), so a change cannot
+hide in what the scanner does not read. An approved, unchanged skill is only
+hashed, never re-analysed. A skill whose verdict is `BLOCK` is not recorded as
+approved unless you say `--accept-risk`.
+
+The same check runs as a hook inside an agent's runtime, so that a skill which
+changed since it was approved is stopped before it enters the model's context
+— see [Agent runtime](#agent-runtime) and [docs/ADOPTION.md](docs/ADOPTION.md).
 
 ## Coverage is reported, always
 
@@ -568,6 +602,35 @@ The hook resolves each changed file up to the skill directory that owns it and
 scans that skill whole — capability mismatch and the compound-risk rules are
 properties of a skill, and none of them can be evaluated from a single file.
 
+### Agent runtime
+
+For Claude Code, merge
+[`examples/claude-code/settings.json`](examples/claude-code/settings.json) into
+your project's `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "skillsniff guard --claude-hook" } ] }
+    ],
+    "PreToolUse": [
+      { "matcher": "Skill",
+        "hooks": [ { "type": "command", "command": "skillsniff guard --claude-hook" } ] }
+    ]
+  }
+}
+```
+
+At session start the model is told whether the project's skills are approved
+and unchanged. Before a skill loads, one that changed since approval, or was
+never approved, is blocked, with a reason written by SkillSniff and containing
+nothing taken from the skill: a changed skill chooses its own file names, and
+the guard must not carry them to the model. `--warn-only` warns instead of
+blocking. The guard answers Claude Code's documented hook contract and is
+tested against it; it has not been run inside a live session by this project,
+and it covers only skills on disk under the directories it is given.
+
 ### Plain CLI
 
 ```bash
@@ -583,6 +646,7 @@ that fails if the wheel gains a runtime dependency.
 
 ## Documentation
 
+- [docs/ADOPTION.md](docs/ADOPTION.md) — putting it between your agents and their skills: where, in what order, and what it will not do
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — how the analysis is layered
 - [docs/RULES.md](docs/RULES.md) — the full rule catalogue
 - [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) — what SkillSniff defends against, and what it does not

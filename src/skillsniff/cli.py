@@ -155,6 +155,36 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common(verify)
     verify.set_defaults(func=cmd_verify)
 
+    approve = sub.add_parser(
+        "approve",
+        help="record a reviewed skill, exactly as it is now, as approved",
+    )
+    approve.add_argument("path", type=Path, help="a skill, or with --all a directory of skills")
+    approve.add_argument("--approvals", type=Path, metavar="FILE",
+                         help="approvals file (default: ./skillsniff-approved.json)")
+    approve.add_argument("--by", default="", metavar="NAME", help="who approved it")
+    approve.add_argument("--note", default="", help="why, or a ticket reference")
+    approve.add_argument("--all", action="store_true", help="approve every skill under PATH")
+    approve.add_argument("--accept-risk", action="store_true",
+                         help="record the approval even when the verdict is BLOCK or INCONCLUSIVE")
+    _add_common(approve)
+    approve.set_defaults(func=cmd_approve)
+
+    guard = sub.add_parser(
+        "guard",
+        help="check that every skill is approved at its current content",
+    )
+    guard.add_argument("paths", nargs="*", type=Path, help="skills or directories of skills (default: .)")
+    guard.add_argument("--approvals", type=Path, metavar="FILE",
+                       help="approvals file (default: ./skillsniff-approved.json)")
+    guard.add_argument("--format", choices=("terminal", "json"), default="terminal")
+    guard.add_argument("--claude-hook", action="store_true",
+                       help="act as a Claude Code hook: read the event from stdin and answer it")
+    guard.add_argument("--warn-only", action="store_true",
+                       help="with --claude-hook, warn about an unapproved skill instead of blocking it")
+    _add_common(guard)
+    guard.set_defaults(func=cmd_guard)
+
     diff = sub.add_parser("diff", help="compare two versions of a skill")
     diff.add_argument("old", type=Path)
     diff.add_argument("new", type=Path)
@@ -797,6 +827,136 @@ def cmd_verify(args: argparse.Namespace) -> int:
             print(f"    {style('no changes since the lockfile was written', 'dim')}")
         print()
     return EXIT_OK if report.ok else EXIT_FINDINGS
+
+
+def cmd_approve(args: argparse.Namespace) -> int:
+    from skillsniff.core.limits import Budget
+    from skillsniff.model.skill import discover_skills, find_entry
+    from skillsniff.provenance.approvals import DEFAULT_APPROVALS_NAME, approve
+
+    config = resolve_config(args)
+    path = args.path.resolve()
+    approvals = args.approvals or Path(DEFAULT_APPROVALS_NAME)
+    try:
+        if path.is_dir() and find_entry(path) is not None:
+            targets = [path]
+        else:
+            found = discover_skills(path, Budget(limits=config.limits), excludes=config.exclude,
+                                    expand_archives=False)
+            targets = [skill.root for skill in found]
+            if not targets:
+                print(f"skillsniff: no SKILL.md found under {path}", file=sys.stderr)
+                return EXIT_USAGE
+            if not args.all:
+                print(
+                    f"skillsniff: {path} holds {len(targets)} skill(s). Approve one by its own "
+                    "path, or pass --all to approve every one of them after reviewing them.",
+                    file=sys.stderr,
+                )
+                return EXIT_USAGE
+        outcomes = [
+            approve(target, approvals, config, by=args.by, note=args.note, accept_risk=args.accept_risk)
+            for target in targets
+        ]
+    except SkillSniffError as exc:
+        print(f"skillsniff: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+
+    for outcome in outcomes:
+        if outcome.approved:
+            print(f"skillsniff: approved {outcome.key}  (verdict {outcome.verdict})")
+        else:
+            print(f"skillsniff: NOT approved {outcome.key}: {outcome.reason}", file=sys.stderr)
+    if any(outcome.approved for outcome in outcomes):
+        print(f"skillsniff: wrote {approvals}")
+    return EXIT_OK if all(outcome.approved for outcome in outcomes) else EXIT_FINDINGS
+
+
+def cmd_guard(args: argparse.Namespace) -> int:
+    import json
+
+    from skillsniff.provenance.approvals import DEFAULT_APPROVALS_NAME, guard
+
+    if args.claude_hook:
+        return _guard_hook(args)
+
+    config = resolve_config(args)
+    approvals = args.approvals or Path(DEFAULT_APPROVALS_NAME)
+    roots = [p.resolve() for p in (args.paths or [Path(".")])]
+    missing_roots = [str(root) for root in roots if not root.exists()]
+    if missing_roots:
+        print(f"skillsniff: no such path: {', '.join(missing_roots)}", file=sys.stderr)
+        return EXIT_USAGE
+    try:
+        report = guard(roots, approvals, config)
+    except SkillSniffError as exc:
+        print(f"skillsniff: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+
+    if args.format == "json":
+        json.dump(report.as_dict(), sys.stdout, indent=2)
+        print()
+        return EXIT_OK if report.ok else EXIT_FINDINGS
+
+    from skillsniff.provenance.hook import safe_text
+    from skillsniff.report.style import Style
+
+    def neutralise(value: str) -> str:
+        # Skill-controlled text: no control characters or escape sequences reach the terminal.
+        return safe_text(value, 200)
+
+    style = Style(_color_enabled(args, sys.stdout))
+    labels = {"approved": ("APPROVED", "ok"), "changed": ("CHANGED", "high"), "unapproved": ("UNAPPROVED", "medium")}
+    print()
+    if not report.skills:
+        print(f"  {style('no skills found', 'dim')}")
+    for status in report.skills:
+        label, colour = labels[status.state]
+        detail = f"verdict {status.verdict}"
+        if status.approved_at:
+            detail += f" · approved {status.approved_at[:10]}"
+            if status.approved_by:
+                detail += f" by {neutralise(status.approved_by)}"
+        print(f"  {style(label.ljust(10), colour)}  {style(neutralise(status.key), 'bold')}  {style(detail, 'dim')}")
+        for change in status.changes:
+            print(f"      {change.severity.rjust(8)}  {neutralise(change.detail)}")
+    for key in report.missing:
+        print(f"  {style('MISSING'.ljust(10), 'dim')}  {neutralise(key)}  {style('approved, but no longer here', 'dim')}")
+    counts = report.counts()
+    print()
+    print(f"  {counts['approved']} approved · {counts['changed']} changed · {counts['unapproved']} unapproved"
+          f"  {style('(' + str(approvals) + ')', 'dim')}")
+    if not report.ok:
+        print(f"  {style('Review what is listed, then record it with: skillsniff approve <path>', 'dim')}")
+    print()
+    return EXIT_OK if report.ok else EXIT_FINDINGS
+
+
+def _guard_hook(args: argparse.Namespace) -> int:
+    """Answer one Claude Code hook event read from stdin."""
+    from skillsniff.provenance.hook import EXIT_NOTICE, parse_event, respond
+
+    event = parse_event(sys.stdin.read(1 << 20))
+    if event is None:
+        print("skillsniff guard: the hook event on stdin was not a JSON object", file=sys.stderr)
+        return EXIT_NOTICE
+    try:
+        config = resolve_config(args)
+        response = respond(
+            event,
+            roots=list(args.paths) or None,
+            approvals_path=args.approvals,
+            config=config,
+            warn_only=args.warn_only,
+        )
+    except Exception as exc:  # a hook must report, never crash the session it guards
+        print(f"skillsniff guard could not run: {type(exc).__name__}", file=sys.stderr)
+        return EXIT_NOTICE
+    if response.stdout:
+        print(response.stdout)
+    if response.stderr:
+        print(response.stderr, file=sys.stderr)
+    return response.exit_code
 
 
 def cmd_diff(args: argparse.Namespace) -> int:

@@ -38,9 +38,19 @@ Working, tested, and covered by the benchmark corpus.
 - **Multi-dimensional risk model** with gated verdicts
 - **Coverage ledger** — every refusal recorded, confidence derived from it
 - **Lock / verify** — content hashes, capability snapshot, provenance, graded change detection
+- **Approve / guard** — a fleet-level record of which skills a person approved,
+  at which exact content, covering every file in the skill's directory
+  including what scanning excludes; and the same check as a Claude Code hook
+  that blocks a changed or unapproved skill before it loads, with output that
+  carries nothing taken from the skill
 - **Behavioural diff** — capability, dependency, external and verdict deltas
 - **Policy engine** — deterministic, testable, every decision names its clause
 - **SkillSniffBench** — 58-case corpus, precision/recall/F1, per-category and per-source metrics
+- **Linear cost in line length** — the shell tokeniser had three quadratics
+  (`shlex` on one long word, per-command re-reading of a line of many
+  commands, and clone lookup); a 1 MB line took from 21 s to many minutes.
+  Now 2.3 to 6.2 s, with a splitter fuzzed against `shlex` and a regression
+  test over nine line shapes.
 - **Linear cost in line count** — four patterns used `^\s*` under
   `re.MULTILINE`, which made a file of blank lines quadratic (224 s for
   100,000). Now single-digit milliseconds, with a regression test that pads a
@@ -88,12 +98,12 @@ Designed and intended, not yet built.
   of what SkillSniff misses there is malicious instruction, not code. The
   contract below exists; a provider would need its own pre-registered
   measurement on data neither stage has been developed against.
-- **Bound what reaches `shlex`.** One 1 MB line in a shell script takes
-  about 21 s to tokenise, because Python's `shlex` builds a token by repeated
-  string concatenation, which is quadratic in that token's length (64 KB:
-  0.2 s; 256 KB: 1.5 s). Measured 2026-11-14 on the code before and after the
-  wrapper change alike. Long lines need a bounded tokenisation that records a
-  coverage gap rather than a stall.
+- **Make `lock` and `verify` cover the whole directory.** A lockfile hashes
+  the files the scanner reads, so a change inside `node_modules` or `.venv`,
+  or to a file over the size limit, does not change it. `approve` and `guard`
+  record a digest of everything; the lockfile should carry the same.
+- **Sign approvals.** An approval is a record in a file under code review, not
+  a signature. See *Attestation* below.
 - **Interprocedural dataflow** — the taint analysis stops at function
   boundaries; call-graph propagation would materially raise `EXF001` recall.
 - **Attestation** — sign a lockfile so a verified skill can be proven verified.

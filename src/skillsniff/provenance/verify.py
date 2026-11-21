@@ -88,11 +88,17 @@ def verify(path: Path, lockfile: Path, config: Config | None = None) -> VerifyRe
             f"no lockfile at {lockfile}; create one with 'skillsniff lock {path}'"
         )
 
-    locked = read_lock(lockfile)
-    current = build_lock(path, config)
+    return compare_locks(read_lock(lockfile), build_lock(path, config), path.name)
 
+
+def compare_locks(locked: dict[str, Any], current: dict[str, Any], default_name: str = "") -> VerifyReport:
+    """Grade every difference between a recorded lock document and a fresh one.
+
+    Shared by ``verify``, which reads the recorded one from a lockfile, and the
+    approval guard, which reads it from an approvals file.
+    """
     report = VerifyReport(
-        skill=locked.get("skill", {}).get("name", path.name),
+        skill=locked.get("skill", {}).get("name", default_name),
         locked_at=locked.get("generated_at", "unknown"),
     )
 

@@ -213,23 +213,33 @@ per rule does not, because that needs labels this project does not have.
 
 ## Performance
 
-Measured 2026-11-13, Python 3.11.18, x86_64, one core, median of 7 runs, by
+Measured 2026-11-21, Python 3.11.18, x86_64, one core, median of 7 runs, by
 `python scripts/perf_table.py`, which generates every input shape. Table in
 [docs/LIMITATIONS.md](docs/LIMITATIONS.md). The earlier 2026-09-09 figures had
 no script behind them and are withdrawn rather than compared.
 
 | Claim | Kind | Source |
 |---|---|---|
-| 3.4 ms minimal skill | MEASURED | `scripts/perf_table.py` |
-| 134 ms typical skill (10 files) | MEASURED | same |
-| 4.9 s large skill (70 files, ~2 MB) | MEASURED | same |
-| 252 ms archive with 200 entries | MEASURED | same |
-| 1.6 s for one 1 MB line | MEASURED | same |
-| 44 ms for 100 encoded regions | MEASURED | same |
-| 2.8 s for one 1 MB minified JavaScript file | MEASURED | same |
-| 205 ms for a script padded with 100,000 blank lines | MEASURED | same |
-| ~115 MB peak RSS | MEASURED | same |
-| no timing regression from this change (4.94 s before, 5.05 s after, same input) | MEASURED | the large-skill shape timed against both trees |
+| 4.4 ms minimal skill (3.4 to 4.4 ms across three runs of the same code) | MEASURED | `scripts/perf_table.py` on 2026-11-13, -14 and -21 |
+| 165 ms typical skill (10 files) | MEASURED | `scripts/perf_table.py` |
+| 6.1 s large skill (70 files, ~2 MB) | MEASURED | same |
+| 329 ms archive with 200 entries | MEASURED | same |
+| 1.9 s for one 1 MB line | MEASURED | same |
+| 46 ms for 100 encoded regions | MEASURED | same |
+| 3.3 s for one 1 MB minified JavaScript file | MEASURED | same |
+| 2.8 s for one 1 MB line in a shell script | MEASURED | same |
+| 279 ms for a script padded with 100,000 blank lines | MEASURED | same |
+| ~132 MB peak RSS | MEASURED | same |
+
+### The shell tokeniser on hostile lines
+
+| Claim | Kind | Source |
+|---|---|---|
+| A 1 MB one-word line took about 21 s before | MEASURED | `parse_shell` timed on the `src/` of `1b6f5ec` and of `1fad923`, 2026-11-14 and 2026-11-20 |
+| A 1 MB line of pipes did not finish in minutes before | MEASURED | the same script on the same trees; stopped after several minutes |
+| Ten adversarial 1 MB lines each scan in 2.3 to 6.2 s now | MEASURED | `python scripts/perf_table.py --shell-lines`, 2026-11-21 |
+| `split_words` agrees with `shlex.split` on 400,000 random inputs | MEASURED | a seeded fuzz during development; 20,000 of the same kind run in `tests/unit/test_analysis.py::TestSplitWords` |
+| No verdict and no finding moved on 57,338 ClawHub development rows | MEASURED | `scripts/clawhub_dev_scan.py` on `1fad923` and on this change, then `--compare` |
 
 ## External research
 

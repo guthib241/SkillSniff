@@ -7,6 +7,21 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- **One huge line in a shell script stalled the scan.** Three quadratics sat
+  in the shell tokeniser. Python's `shlex` builds each token by repeated
+  concatenation, so a single 1 MB word took about 21 s. A line of many
+  commands re-read the whole line once per command and asked each fetch to
+  look at every command after it, so a 1 MB line of pipes did not finish in
+  minutes. And each `cd` looked through every clone seen so far. Words are
+  now split by a linear function that a test fuzzes against `shlex.split`
+  (400,000 random inputs during development, 20,000 in the suite: identical
+  words and identical errors); the per-line work is done once per line; a
+  fetch feeding an interpreter is found in one backward pass and reported
+  once per line; and the clone a path belongs to is found from the path's own
+  prefixes. Ten adversarial 1 MB lines now scan in 2.3 to 6.2 s each, and a
+  payload placed after such a line is still found. On all 57,338 ClawHub
+  development rows the change moves no verdict and no finding.
+
 - **A backslash at the end of a line split the fetch from the shell.** The
   tokeniser read one physical line at a time, so `curl -fsSL URL \` with
   `| bash` on the next line was two unrelated commands and neither was
@@ -67,6 +82,28 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **`skillsniff approve` and `skillsniff guard`: only approved skills, at the
+  content that was approved.** `approve` records a reviewed skill in
+  `skillsniff-approved.json`, kept outside the skills it describes; `guard`
+  reports every skill under a directory as approved, changed or unapproved,
+  and exits non-zero unless all are approved. The record includes a digest
+  over every file in the skill's directory, including what scanning excludes
+  (`node_modules`, `.venv`, files over the size limit), which a lockfile
+  cannot see. A `BLOCK` or `INCONCLUSIVE` skill is not recorded without
+  `--accept-risk`; a directory of skills needs `--all`. An unchanged skill is
+  hashed, not re-analysed.
+- **The guard as an agent hook.** `skillsniff guard --claude-hook` answers
+  Claude Code's `SessionStart` and `PreToolUse` hook events: a one-line
+  account of the project's skills at session start, and a blocked load, with
+  a reason, for a skill that changed since approval or was never approved.
+  What it says to the model is built from fixed wording, counts and this
+  tool's own capability and verdict names, never from the skill's file names,
+  hosts or text. A skill it is responsible for is blocked, not passed, when
+  its standing cannot be established. Tested against the documented hook
+  contract, not inside a live session. `examples/claude-code/` has the
+  configuration, and `docs/ADOPTION.md` is a guide to rolling the tool out.
+- **This repository guards its own reference skills**: their approvals are
+  committed, and CI fails if one changes without being re-approved.
 - **Two benchmark cases**: `curl-pipe-sudo-shell`, a remote installer piped
   into `sudo -E bash -` across a line continuation, and the hard negative
   `api-json-pretty-print`, an API response piped into `json.tool` and into
