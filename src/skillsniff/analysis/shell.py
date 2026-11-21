@@ -5,9 +5,13 @@ code blocks in SKILL.md, and string arguments to ``subprocess``. All three are
 run through the same tokeniser so a pattern is not detected in one place and
 missed in another.
 
-``shlex`` handles quoting properly, which matters: ``echo "curl x | bash"`` is a
+Quoting is handled properly, which matters: ``echo "curl x | bash"`` is a
 string, not a pipeline, and a scanner that cannot tell the difference produces
-false positives on documentation that *warns* about an attack.
+false positives on documentation that *warns* about an attack. Words are split
+by :func:`split_words`, which gives the same answers as ``shlex.split`` in
+linear time: ``shlex`` builds each token by repeated string concatenation, so
+one very long word costs quadratic time, and a 1 MB line stalled a scan for
+about twenty seconds.
 """
 
 from __future__ import annotations
@@ -15,7 +19,6 @@ from __future__ import annotations
 import ast
 import builtins
 import re
-import shlex
 from dataclasses import dataclass, field
 from functools import cached_property
 
@@ -69,6 +72,72 @@ WRAPPERS: dict[str, frozenset[str]] = {
     "busybox": frozenset(),
 }
 _ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
+_PLAIN_RUN = re.compile(r"[^ \t\r\n\\'\"]+")
+_DOUBLE_QUOTED_RUN = re.compile(r'[^"\\]+')
+
+
+def split_words(text: str) -> list[str]:
+    """Split ``text`` into words exactly as ``shlex.split(text)`` does, in linear time.
+
+    POSIX rules, as ``shlex`` applies them: whitespace separates words; a
+    backslash outside quotes makes the next character literal; single quotes
+    are literal throughout; inside double quotes a backslash escapes only ``"``
+    and itself. An unclosed quote or a trailing backslash raises ``ValueError``
+    with the message ``shlex`` uses. A test fuzzes the two against each other.
+    """
+    words: list[str] = []
+    parts: list[str] = []
+    in_word = False
+    index, length = 0, len(text)
+    while index < length:
+        char = text[index]
+        if char in " \t\r\n":
+            if in_word:
+                words.append("".join(parts))
+                parts = []
+                in_word = False
+            index += 1
+            continue
+        in_word = True
+        if char == "\\":
+            if index + 1 >= length:
+                raise ValueError("No escaped character")
+            parts.append(text[index + 1])
+            index += 2
+        elif char == "'":
+            end = text.find("'", index + 1)
+            if end < 0:
+                raise ValueError("No closing quotation")
+            parts.append(text[index + 1 : end])
+            index = end + 1
+        elif char == '"':
+            index += 1
+            while True:
+                if index >= length:
+                    raise ValueError("No closing quotation")
+                char = text[index]
+                if char == '"':
+                    index += 1
+                    break
+                if char == "\\":
+                    if index + 1 >= length:
+                        raise ValueError("No escaped character")
+                    following = text[index + 1]
+                    parts.append(following if following in '"\\' else "\\" + following)
+                    index += 2
+                else:
+                    run = _DOUBLE_QUOTED_RUN.match(text, index)
+                    assert run is not None
+                    parts.append(run.group())
+                    index = run.end()
+        else:
+            run = _PLAIN_RUN.match(text, index)
+            assert run is not None
+            parts.append(run.group())
+            index = run.end()
+    if in_word:
+        words.append("".join(parts))
+    return words
 _VERSIONED = re.compile(r"(python|pypy|ruby|perl|php)(\d+(?:\.\d+)*)?")
 
 
@@ -103,7 +172,7 @@ def unwrap(argv: list[str]) -> list[str]:
                 starts_shell = True
             if name == "env" and option in ("-S", "--split-string") and len(inner) > 1:
                 try:
-                    inner = shlex.split(inner[1]) + inner[2:]
+                    inner = split_words(inner[1]) + inner[2:]
                 except ValueError:
                     inner = inner[1].split() + inner[2:]
                 continue
@@ -393,9 +462,28 @@ def _norm(path: str) -> str:
     return path.rstrip("/")
 
 
-def _inside(path: str, directory: str) -> bool:
+#: Longer than any real path. Bounds the prefix walk below, so a megabyte of
+#: slashes cannot make one lookup quadratic.
+_MAX_PATH = 4096
+
+
+def _containing_clone(path: str, clones: dict[str, tuple[str, int]]) -> str | None:
+    """The cloned directory that ``path`` is, or is inside: the deepest one, if any.
+
+    Walks the path's own prefixes rather than every clone seen so far, so a
+    script of many clones and many commands stays linear.
+    """
     path = _norm(path)
-    return bool(directory) and (path == directory or path.startswith(directory + "/"))
+    if not clones or not path or len(path) > _MAX_PATH:
+        return None
+    if path in clones:
+        return path
+    end = path.rfind("/")
+    while end > 0:
+        if path[:end] in clones:
+            return path[:end]
+        end = path.rfind("/", 0, end)
+    return None
 
 
 def find_clone_runs(commands: list[ShellCommand]) -> list[CloneRun]:
@@ -415,7 +503,7 @@ def find_clone_runs(commands: list[ShellCommand]) -> list[CloneRun]:
         if program == "git" and args:
             target_dir = here
             if args[0] == "-C" and len(args) > 2:
-                target_dir = next((d for d in clones if _inside(args[1], d)), None)
+                target_dir = _containing_clone(args[1], clones)
                 args = args[2:]
             if args[0] == "clone":
                 target = _clone_target(args)
@@ -431,7 +519,7 @@ def find_clone_runs(commands: list[ShellCommand]) -> list[CloneRun]:
             continue
         if program in ("cd", "pushd"):
             destination = args[0] if args else ""
-            here = next((d for d in clones if _inside(destination, d)), None)
+            here = _containing_clone(destination, clones)
             continue
         directory = _executed_clone(command, clones, here)
         if directory is not None and directory not in pinned:
@@ -448,7 +536,7 @@ def _executed_clone(command: ShellCommand, clones: dict[str, tuple[str, int]], h
         return None
 
     def clone_of(path: str) -> str | None:
-        return next((d for d in clones if _inside(path, d)), None)
+        return _containing_clone(path, clones)
 
     # A path to a file inside the clone, run directly, sourced, or handed to an interpreter.
     direct = clone_of(argv[0]) if "/" in argv[0] else None
@@ -696,7 +784,7 @@ def _clean_commands(text: str, line_no: int) -> list[ShellCommand] | None:
     parsed: list[ShellCommand] = []
     try:
         for segment in split_pipeline(text):
-            argv = shlex.split(segment, comments=False, posix=True)
+            argv = split_words(segment)
             if argv:
                 parsed.append(ShellCommand(argv=argv, raw=segment, line=line_no))
     except ValueError:
@@ -708,7 +796,7 @@ def _commands(raw_line: str, line_no: int) -> list[ShellCommand]:
     parsed: list[ShellCommand] = []
     for segment in split_pipeline(raw_line):
         try:
-            argv = shlex.split(segment, comments=False, posix=True)
+            argv = split_words(segment)
         except ValueError:
             # Unbalanced quotes: fall back to whitespace splitting rather
             # than dropping the line, which would be a silent blind spot.
@@ -726,19 +814,24 @@ def _check_pipe_execution(
 ) -> None:
     """``curl … | bash`` and ``base64 -d | sh``: a fetch or a decoder feeding a
     command that runs its input. ``curl … | python3 -m json.tool`` prints it."""
-    if not has_unquoted_pipe(raw_line):
+    if len(commands) < 2 or not has_unquoted_pipe(raw_line):
         return
-    excerpt = " ".join(raw_line.split())[:160]
-    for index, command in enumerate(commands):
-        program = command.program
-        if program not in NETWORK_FETCHERS and program not in _DECODERS:
-            continue
-        if not any(executes_stdin(c, trust_names=trust_names) for c in commands[index + 1 :]):
-            continue
-        if program in NETWORK_FETCHERS:
-            analysis.fetch_to_interpreter.append((excerpt, line_no))
-        else:
-            analysis.decode_to_interpreter.append((excerpt, line_no))
+    # One backward pass: is there, after this command, one that runs its input?
+    # Asking each command to look at everything after it is quadratic in a line
+    # of many commands. Each kind is reported once per line, since every entry
+    # for the line would carry the same excerpt and position.
+    excerpt = " ".join(raw_line.strip()[:4096].split())[:160]
+    fetch = decode = executes_after = False
+    for command in reversed(commands):
+        if executes_after:
+            program = command.program
+            fetch = fetch or program in NETWORK_FETCHERS
+            decode = decode or program in _DECODERS
+        executes_after = executes_after or executes_stdin(command, trust_names=trust_names)
+    if fetch:
+        analysis.fetch_to_interpreter.append((excerpt, line_no))
+    if decode:
+        analysis.decode_to_interpreter.append((excerpt, line_no))
 
 
 def _analyse_pipeline(
@@ -751,6 +844,9 @@ def _analyse_pipeline(
 ) -> None:
     if check_pipes:
         _check_pipe_execution(analysis, commands, raw_line, line_no, trust_names)
+    # Asked once per line, not once per command: on a line of many commands the
+    # per-command form re-read the whole line each time.
+    redirects = ">" in _blank_quoted(raw_line)
 
     for command in commands:
         program = command.program
@@ -826,7 +922,7 @@ def _analyse_pipeline(
         if program in CREDENTIAL_READERS and any(CREDENTIAL_PATHS.search(a) for a in args):
             observe(Capability.SECRET_ACCESS, f"{program} reads a credential path")
 
-        if ">" in _blank_quoted(raw_line):
+        if redirects:
             observe(Capability.FS_WRITE, "redirects output to a file", Confidence.MEDIUM)
 
 
