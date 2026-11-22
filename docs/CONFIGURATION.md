@@ -53,8 +53,9 @@ ignore = ["QUA"]
 # Glob patterns skipped during traversal.
 exclude = ["fixtures/*", "vendor/*"]
 
-# Opt-in layers. Both default off: static analysis must stand alone.
-enable_semantic = false       # not implemented; see docs/ROADMAP.md
+# Reserved. Neither does anything in a file: the model review sends content
+# off the machine, so only `--semantic` on the command line turns it on.
+enable_semantic = false       # a scan says so and sends nothing if this is true
 enable_network = false        # not implemented
 
 expand_archives = true

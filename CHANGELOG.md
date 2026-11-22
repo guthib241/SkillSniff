@@ -99,6 +99,39 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **An optional model review: `skillsniff scan --semantic`.** Experimental,
+  and its judgments are unmeasured. Most of what the rules miss is harm
+  written as plain instructions, which a pattern cannot read. This asks a
+  language model one constrained question about each skill's entry file,
+  through Anthropic's SDK (`pip install 'skillsniff[semantic]'`; a scan that
+  does not ask never imports it, and the core still has no runtime
+  dependency).
+  - The reply is a category from a closed list of eleven, a severity, a
+    confidence and a line number. The finding (`SEM001`, marked advisory) is
+    written by SkillSniff from fixed wording and the skill's own line. The
+    model has read an attacker's text, so nothing it writes freely reaches a
+    report.
+  - It can raise a verdict to `REVIEW`. It cannot produce `BLOCK`, change the
+    exit status, or appear above `warning` in SARIF.
+  - A skill the model could not or would not read is recorded as a coverage
+    gap (`semantic-not-reviewed`) with a fixed reason: a refusal by the
+    service's safety filter, a rate limit, a network failure, a truncated or
+    malformed reply. Not answering is never a pass.
+  - Only the command-line flag turns it on. A configuration file that sets
+    `enable_semantic` is told that nothing was sent.
+  - A file in which the scan found a hardcoded credential is not sent, nor is
+    one too large to send whole (it is never truncated).
+  - `SKILLSNIFF_SEMANTIC_MODEL` (default `claude-opus-5-5`),
+    `SKILLSNIFF_SEMANTIC_EFFORT` (default `high`) and
+    `SKILLSNIFF_SEMANTIC_FALLBACK=off` configure it. Server-side fallback is
+    requested by default, so another model may answer when the first
+    declines; the finding names the model that answered.
+  - Without the SDK or without credentials it does not announce a review: it
+    says that nothing was sent and records every skill as not reviewed.
+  - **What has not been done:** no measurement of its recall or its
+    false-positive rate, and no request to the live API. The tests run the
+    real SDK (2.12.0) against a local stand-in server.
+
 - **`skillsniff approve` and `skillsniff guard`: only approved skills, at the
   content that was approved.** `approve` records a reviewed skill in
   `skillsniff-approved.json`, kept outside the skills it describes; `guard`
@@ -199,6 +232,14 @@ project uses [Semantic Versioning](https://semver.org/).
   under either reading. Anthropic's skills stay at 0 / 20 blocked.
 
 ### Changed
+
+- **In SARIF, an advisory finding is never `error`.** Code-scanning checks
+  fail on that level, and a judgment from an optional layer must not fail a
+  build alone. Such findings are capped at `warning`, keep their real
+  severity in `properties`, and get a rule descriptor of their own. No
+  finding from static analysis is advisory, so no existing SARIF output
+  changes.
+- **The exit status ignores advisory findings**, for the same reason.
 
 - **"When SkillSniff blocks, it is usually right" now says where.** It held on
   SkillTrustBench, 828 of 893 blocks, and did not hold on MaliciousSkillBench's

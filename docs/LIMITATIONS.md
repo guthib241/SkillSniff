@@ -272,12 +272,49 @@ Hitting any of them is recorded as a coverage gap and downgrades confidence
 rather than failing silently. A skill large enough to exhaust the budget will
 return `INCONCLUSIVE`, which is the correct answer.
 
+## The optional model review
+
+`skillsniff scan --semantic` asks a language model about each skill. It is
+experimental, and these are its limits:
+
+- **Its judgments are unmeasured.** No recall and no false-positive rate has
+  been measured for it by this project. Nothing in this repository's measured
+  results includes it.
+- **It has not been run against the live API by this project.** The request it
+  sends and its handling of findings, refusals, truncated and malformed
+  replies, and each class of API error are tested with the real SDK against a
+  local stand-in server. Whether the live service accepts the request exactly
+  as sent, and what the model actually says about real skills, is untested
+  here.
+- **It reads one file per skill.** Only the entry file (`SKILL.md`) is sent.
+  Harm that lives in a script, a reference document or a bundled archive is
+  not seen by it.
+- **It reports one concern per skill:** the one the model judges most serious.
+- **It sends content to a third party.** The entry file's text, the skill's
+  directory name, the capability names static analysis found and the static
+  verdict go to the Anthropic API under your credentials. A file in which the
+  scan found a hardcoded credential (`CRE002`) is withheld; a secret that rule
+  does not recognise is sent with the rest of the file.
+- **The reader can be steered, within limits.** The model reads text an
+  attacker wrote. It cannot put words into a report, because its reply is a
+  category, two levels and a line number, and the report's text is this
+  tool's. It can still be argued into answering "nothing", and that is
+  indistinguishable from an honest "nothing". This is why its silence means
+  nothing.
+- **A model may decline.** Text describing an attack can trip the service's
+  safety filter. That skill is recorded as not reviewed. With fallbacks on
+  (the default) the service may answer with a different model, which the
+  finding names.
+- **It is not reproducible in the way the rules are.** The same skill can get
+  a different answer on another day or from another model version.
+- **It costs money and time:** one request per skill, billed to your account.
+
 ## What is *not* implemented
 
 Named honestly, because a roadmap item described in the present tense is a lie:
 
-- **Semantic / LLM analysis** — contract implemented and tested in
-  `skillsniff.semantic`; **no provider exists**, and the default returns nothing
+- **A measured model review** — a provider exists and is experimental (see
+  above); **no measurement of its judgments exists**
 - **Behavioural sandbox** — contract implemented and tested in
   `skillsniff.sandbox`; **no runner exists**, and the default refuses rather
   than returning an empty report

@@ -1,10 +1,12 @@
 """Optional semantic analysis layer.
 
-**Status: interface only. No provider is implemented, and none is enabled.**
+**Status: experimental and unmeasured. Off unless asked for.** One provider
+ships (``skillsniff.semantic.claude``); how often its judgments are right has
+not been measured, and the documentation says so wherever it is mentioned.
 
-The purpose of this package is to fix the *shape* of LLM-assisted analysis
-before any is written, because the dangerous decisions in this design are all
-made at the boundary and are very hard to change later.
+The purpose of this package is to fix the *shape* of LLM-assisted analysis,
+because the dangerous decisions in this design are all made at the boundary
+and are very hard to change later.
 
 Four constraints are enforced structurally rather than by convention:
 
@@ -30,6 +32,8 @@ from skillsniff.semantic.provider import (
     SemanticProvider,
     SemanticRequest,
     SemanticTask,
+    SemanticUnavailable,
+    run_one,
     run_semantic_analysis,
     wrap_untrusted,
 )
@@ -40,6 +44,8 @@ __all__ = [
     "SemanticProvider",
     "SemanticRequest",
     "SemanticTask",
+    "SemanticUnavailable",
+    "run_one",
     "run_semantic_analysis",
     "wrap_untrusted",
 ]

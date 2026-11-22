@@ -241,6 +241,33 @@ no script behind them and are withdrawn rather than compared.
 | `split_words` agrees with `shlex.split` on 400,000 random inputs | MEASURED | a seeded fuzz during development; 20,000 of the same kind run in `tests/unit/test_analysis.py::TestSplitWords` |
 | No verdict and no finding moved on 57,338 ClawHub development rows | MEASURED | `scripts/clawhub_dev_scan.py` on `1fad923` and on this change, then `--compare` |
 
+## The optional model review — behaviour tested, judgments unmeasured
+
+Nothing here is a claim about how well the model judges. These are claims
+about what the code around it does, each with the test that holds it. The
+tests marked *real SDK* run the Anthropic SDK against a server on localhost
+that the test starts; they skip when the SDK is not installed and must run in
+the `model-review` CI job. **No request has been made to the live API by this
+project.**
+
+| Claim | Kind | Source |
+|---|---|---|
+| A scan that does not ask never loads the layer or the SDK | MEASURED | `tests/security/test_model_review.py::TestTheCommand::test_a_scan_that_does_not_ask_never_loads_the_layer`; `tests/unit/test_optional_layers.py::TestStaticAnalysisIsIndependent` |
+| A configuration file cannot turn it on | MEASURED | `tests/security/test_model_review.py::TestTheCommand::test_a_configuration_file_cannot_turn_it_on` |
+| What is sent: the entry file with line numbers, the directory name, capability names, the static verdict; the skill's text only in the user turn | MEASURED | `tests/security/test_model_review.py::TestTheReview::test_what_is_sent_is_the_entry_file_and_this_tools_facts`; `::TestThroughTheRealSdk::test_the_request_on_the_wire` (*real SDK*) |
+| A file with a detected credential is not sent | MEASURED | `tests/security/test_model_review.py::TestTheReview::test_a_file_the_scan_found_a_credential_in_is_not_sent` |
+| A file too large to send whole is refused, not truncated; the limit is about 200,000 characters | DERIVED | `MAX_CONTENT_CHARS = 200_000` in `src/skillsniff/semantic/claude.py`, applied to the numbered text; `tests/security/test_model_review.py::TestTheReplyCanOnlyUseThisToolsVocabulary::test_content_too_large_is_refused_not_truncated` |
+| A fixed list of eleven categories | DERIVED | `len(CATEGORIES)` in `src/skillsniff/semantic/claude.py` |
+| Nothing the model writes freely reaches a report | MEASURED | `tests/security/test_model_review.py::TestTheReplyCanOnlyUseThisToolsVocabulary` (`test_words_the_model_adds_go_nowhere`, `test_anything_outside_the_vocabulary_is_refused`, `test_a_model_name_that_is_not_a_name_is_not_repeated`) |
+| It can raise a verdict to `REVIEW`, never `BLOCK` | MEASURED | `tests/security/test_model_review.py::TestTheReview::test_a_concern_is_added_and_raises_the_verdict_to_review_only`; severity is capped at HIGH in `SemanticFinding.to_finding` and `BLOCK` needs a critical finding |
+| It cannot change the exit status | MEASURED | `tests/security/test_model_review.py::TestTheCommand::test_a_models_opinion_cannot_fail_a_build_alone` |
+| Never above `warning` in SARIF | MEASURED | `tests/security/test_model_review.py::TestTheCommand::test_in_sarif_a_judgment_is_described_and_never_an_error` |
+| A skill that was not reviewed is recorded as a coverage gap, whatever the cause | MEASURED | `tests/security/test_model_review.py::TestTheReview` (`test_a_skill_that_was_not_reviewed_says_so`, `test_after_a_fatal_failure_nothing_else_is_asked_and_all_are_marked`); `::TestThroughTheRealSdk::test_each_failure_has_a_fixed_reason` (*real SDK*) |
+| With the SDK or the credentials missing it announces no review, says nothing was sent, and records the gap against every skill | MEASURED | `tests/security/test_model_review.py::TestTheCommand` (`test_without_the_sdk_it_says_so_and_the_scan_stands`, `test_without_credentials_it_says_so_and_sends_nothing`) |
+| The SDK requirement `anthropic>=1.0` | DERIVED | the request's arguments (`output_config`, `betas`, `fallbacks`) are in the source of `beta.messages.create` in the published 1.0.0 wheel, checked 2026-11-21; the tests ran on 2.12.0 only |
+| Fallbacks are requested by default and can be turned off; the finding names the model that answered | MEASURED | `tests/security/test_model_review.py::TestThroughTheRealSdk` (`test_the_request_on_the_wire`, `test_fallbacks_can_be_turned_off`, `test_the_finding_names_the_model_that_answered`) (*real SDK*) |
+| Server-side fallback and the `refusal` stop reason exist as described | CITED | Anthropic's Claude API reference as bundled with Claude Code (the `claude-api` skill), read 2026-11-20; not exercised against the live service here |
+
 ## External research
 
 These are other people's findings, quoted as they state them. SkillSniff does
@@ -271,5 +298,9 @@ not reproduce them and does not claim to.
 - **No per-rule precision.** Measuring it needs labels this project does not
   have. Rules carry a `limitations` field stating what each cannot detect
   instead.
+- **Nothing about how well the model review judges.** No recall, no
+  false-positive rate, no comparison with another scanner's model stage. It
+  has not been measured, and it has not been run against the live API by this
+  project.
 - **Not "production ready".** The tool is tested and its integrations are
   exercised in CI, but it has no released version and no adoption evidence.

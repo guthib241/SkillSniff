@@ -44,26 +44,50 @@ from skillsniff.semantic.provider import (
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "skillsniff"
 
+#: The one place outside the layers that may name them: the command a person
+#: runs with ``--semantic``, which imports the layer only once it is asked for.
+ON_REQUEST = {"cli.py": {"_semantic_review"}}
+
 
 class TestStaticAnalysisIsIndependent:
-    def test_engine_does_not_import_the_optional_layers(self):
-        """Static analysis must not depend on either layer, at all."""
-        offenders: list[str] = []
-        for path in SRC.rglob("*.py"):
-            if "bench/corpus" in path.as_posix():
-                continue
-            if path.parts[-2] in ("semantic", "sandbox"):
-                continue
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-            for node in ast.walk(tree):
+    def _imports_of_the_layers(self) -> list[tuple[str, int, str]]:
+        """Every import of an optional layer outside the layers: file, line, enclosing function."""
+        found: list[tuple[str, int, str]] = []
+
+        def visit(node: ast.AST, function: str, name: str) -> None:
+            for child in ast.iter_child_nodes(node):
                 module = ""
-                if isinstance(node, ast.ImportFrom):
-                    module = node.module or ""
-                elif isinstance(node, ast.Import):
-                    module = ",".join(a.name for a in node.names)
-                if "skillsniff.semantic" in module or "skillsniff.sandbox" in module:
-                    offenders.append(f"{path.name}:{node.lineno}")
+                if isinstance(child, ast.ImportFrom):
+                    module = child.module or ""
+                elif isinstance(child, ast.Import):
+                    module = ",".join(a.name for a in child.names)
+                if "skillsniff.semantic" in module or "skillsniff.sandbox" in module or module.startswith("anthropic"):
+                    found.append((name, child.lineno, function))
+                inner = child.name if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) else function
+                visit(child, inner, name)
+
+        for path in SRC.rglob("*.py"):
+            if "bench/corpus" in path.as_posix() or path.parts[-2] in ("semantic", "sandbox"):
+                continue
+            visit(ast.parse(path.read_text(encoding="utf-8")), "", path.name)
+        return found
+
+    def test_engine_does_not_import_the_optional_layers(self):
+        """Static analysis must not depend on either layer, at all.
+
+        Nothing imports one when a module loads. The single exception is inside
+        the function that runs when a person asks for the review by flag.
+        """
+        offenders = [
+            f"{name}:{line}" for name, line, function in self._imports_of_the_layers()
+            if function not in ON_REQUEST.get(name, set())
+        ]
         assert not offenders, f"core imports an optional layer: {offenders}"
+
+    def test_the_exception_is_still_only_where_it_is_declared(self):
+        """If the on-request import moves or disappears, this list must change with it."""
+        used = {(name, function) for name, _line, function in self._imports_of_the_layers()}
+        assert used == {(name, function) for name, functions in ON_REQUEST.items() for function in functions}
 
     def test_neither_layer_is_enabled_by_default(self):
         from skillsniff.core.config import Config

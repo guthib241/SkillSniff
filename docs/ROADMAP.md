@@ -93,11 +93,14 @@ Designed and intended, not yet built.
   number. It must be developed on other data: any change to `EXE001` made
   with that split's false BLOCKs in view makes the split contaminated for
   SkillSniff.
-- **A measured provider for the semantic layer.** On the same split, Cisco's
-  LLM judge is what separates its 33.7% recall from its rules' 7.7%, and most
-  of what SkillSniff misses there is malicious instruction, not code. The
-  contract below exists; a provider would need its own pre-registered
-  measurement on data neither stage has been developed against.
+- **Measure the model review.** On the same split, Cisco's LLM judge is what
+  separates its 33.7% recall from its rules' 7.7%, and most of what SkillSniff
+  misses there is malicious instruction, not code. A provider now exists (see
+  EXPERIMENTAL) and nothing is known about how well it judges. It needs a
+  pre-registered measurement on data neither stage was developed against,
+  reporting what it flags on benign skills as prominently as what it catches,
+  and counting refusals as not reviewed rather than as passes. Until that
+  exists the layer stays experimental and off by default.
 - **Make `lock` and `verify` cover the whole directory.** A lockfile hashes
   the files the scanner reads, so a change inside `node_modules` or `.venv`,
   or to a file over the size limit, does not change it. `approve` and `guard`
@@ -139,24 +142,39 @@ Designed and intended, not yet built.
 Interfaces exist or are sketched; behaviour is not guaranteed and no findings
 from these paths are enabled by default.
 
-- **Semantic analysis layer** (`skillsniff.semantic`). **The contract exists and
-  is tested; no provider is implemented and none is enabled.** An optional LLM
-  pass for intent analysis, description/behaviour mismatch, and contextual
-  injection classification. Four properties are enforced by the interface rather
-  than left to convention, and each has a test:
-  - nothing in the core imports the package, so static analysis cannot come to
-    depend on it;
+- **Model review** (`skillsniff.semantic`, `skillsniff scan --semantic`). **One
+  provider ships, for the Anthropic API. Its judgments are unmeasured, and this
+  project has not yet run it against the live service:** the request it sends
+  and its handling of every kind of reply are tested with the real SDK against
+  a local stand-in server. It asks a language model one constrained question
+  about each skill's entry file. The properties below are enforced by the code
+  rather than left to convention, and each has a test:
+  - nothing in the core imports the package when a module loads, and the only
+    import anywhere is inside the function that runs when `--semantic` is
+    passed, so static analysis cannot come to depend on it and a scan that does
+    not ask never loads it or the SDK;
+  - only the command-line flag turns it on; a configuration file that asks for
+    it is told that nothing was sent;
   - artifact content is wrapped in an untrusted envelope and a request whose
     content contains the delimiter is *refused rather than escaped*, because
     escaping is an arms race against an attacker who controls the whole input;
   - findings are forced to `advisory: true` and capped at MEDIUM confidence and
     HIGH severity on the way out, so a model's opinion can never reach the
     critical-finding gate or fail a build alone;
-  - the default `NullProvider` makes no call, so enabling the layer without
-    configuring a provider is a visible no-op.
+  - the model answers in this tool's vocabulary, never its own words: a
+    category from a closed list, a severity, a confidence and a line number.
+    The finding's text is written from fixed wording and the skill's own line,
+    so a reply steered by the skill it read has nothing to say that reaches a
+    report;
+  - a skill that was not reviewed is recorded as a coverage gap with a fixed
+    reason, whether the cause was a refusal by the service's safety filter, a
+    rate limit, a network failure, a malformed reply, or a file withheld
+    because the scan found a credential in it;
+  - an advisory finding does not change the exit status, and is never above
+    `warning` in SARIF.
 
-  What remains: an actual provider, prompt construction, and evaluation of
-  whether its judgments are worth the latency.
+  What remains: measuring it (see PLANNED), reviewing more than the entry
+  file, and a second provider so the layer does not depend on one vendor.
 
 - **Behavioural sandbox** (`skillsniff.sandbox`). **The contract exists and is
   tested; no runner is implemented and the default refuses.** Optional dynamic

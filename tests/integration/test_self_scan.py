@@ -198,12 +198,23 @@ class TestSelfScan:
                     offenders.append(f"{path.relative_to(REPO_ROOT)}: {match.group(0)[:12]}…")
         assert not offenders, f"credential-shaped strings committed: {offenders}"
 
+    #: Directories a contributor's own tools write and git ignores. A type
+    #: checker's cache is not part of the repository, and its size says nothing
+    #: about what is committed.
+    TOOL_DIRECTORIES = frozenset({
+        ".git", ".mypy_cache", ".ruff_cache", ".pytest_cache", "__pycache__",
+        ".venv", "venv", "build", "dist", "node_modules", ".tox",
+    })
+
     def test_no_large_files_are_committed(self):
         limit = 2 * 1024 * 1024
         oversized = [
             f"{p.relative_to(REPO_ROOT)} ({p.stat().st_size} bytes)"
             for p in REPO_ROOT.rglob("*")
-            if p.is_file() and ".git/" not in p.as_posix() and p.stat().st_size > limit
+            if p.is_file()
+            and not self.TOOL_DIRECTORIES.intersection(p.relative_to(REPO_ROOT).parts)
+            and not any(part.endswith(".egg-info") for part in p.relative_to(REPO_ROOT).parts)
+            and p.stat().st_size > limit
         ]
         assert not oversized, f"unexpectedly large files: {oversized}"
 

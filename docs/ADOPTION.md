@@ -174,11 +174,31 @@ only as strong as the review process around the file that holds it.
 ## The optional model review
 
 Static rules read code and patterns; most of what they miss is harm written as
-instructions. SkillSniff has an optional layer that asks a language model
-about a skill. It is off by default, and a team should know exactly what
-turning it on does: see *Semantic analysis* in
-[ROADMAP.md](ROADMAP.md) and [LIMITATIONS.md](LIMITATIONS.md) for its current
-status, what it sends, and what has and has not been measured.
+instructions. `skillsniff scan --semantic` asks a language model about each
+skill. It is off by default and experimental, and a team should decide on it
+knowing exactly this:
+
+- **It sends skill content to a third party.** Each skill's `SKILL.md`, its
+  directory name, the capability names the scan found and the static verdict
+  go to the Anthropic API under the credentials in the environment. If your
+  skills are confidential, that is a data-handling decision, not a tooling
+  one. A file in which the scan found a hardcoded credential is withheld.
+- **Nobody has measured it.** Not its recall, not how often it flags a benign
+  skill. Use what it flags to direct a reviewer's attention. Do not use its
+  silence for anything.
+- **It cannot fail a build, and it cannot clear a skill.** It adds advisory
+  findings, which can move a verdict to `REVIEW` and never change the exit
+  status. A skill it could not review is listed as not reviewed.
+- **Only a person at a command line turns it on.** A configuration file in a
+  repository cannot.
+
+A reasonable place for it is step 3 of the rollout above: run it once over
+the skills you are about to approve, as a second reader, before a person
+signs. It is not part of the runtime hook, which checks hashes and uses no
+network.
+
+Full detail: [LIMITATIONS.md](LIMITATIONS.md#the-optional-model-review) and
+*Model review* in [ROADMAP.md](ROADMAP.md).
 
 ## For the security review of SkillSniff itself
 

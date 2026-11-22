@@ -92,6 +92,11 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("path", nargs="?", default=".", type=Path)
     scan.add_argument("--format", choices=FORMATS, default="terminal")
     scan.add_argument("-o", "--output", type=Path, help="write the report to a file")
+    scan.add_argument(
+        "--semantic", action="store_true",
+        help="also ask a language model about each skill; sends each SKILL.md to the Anthropic API "
+             "(experimental, unmeasured, needs 'skillsniff[semantic]')",
+    )
     _add_common(scan)
     scan.set_defaults(func=cmd_scan)
 
@@ -347,7 +352,10 @@ def _exit_code(result: Any, config: Config) -> int:
     if not config.gate:
         return EXIT_OK
     threshold = config.fail_on
-    if any(f.severity.rank <= threshold.rank for f in result.all_findings):
+    # A judgment never fails a build alone: advisory findings from the optional
+    # layers are reported and can raise a verdict to REVIEW, but the exit
+    # status is decided by deterministic findings only.
+    if any(f.severity.rank <= threshold.rank for f in result.all_findings if not f.advisory):
         return EXIT_FINDINGS
     return EXIT_OK
 
@@ -368,6 +376,18 @@ def cmd_scan(args: argparse.Namespace) -> int:
         for error in result.errors:
             print(f"skillsniff: {error}", file=sys.stderr)
         return EXIT_USAGE
+
+    # Sending anything off the machine takes the flag on this command line. A
+    # configuration file cannot turn it on: a file travels with a repository,
+    # and whoever wrote the repository should not decide what leaves the machine.
+    if args.semantic:
+        _semantic_review(result)
+    elif config.enable_semantic:
+        print(
+            "skillsniff: the configuration asks for the model review, which a file cannot turn on. "
+            "Nothing was sent. Pass --semantic to run it.",
+            file=sys.stderr,
+        )
 
     stream, should_close = _open_output(args)
     try:
@@ -391,6 +411,50 @@ def cmd_scan(args: argparse.Namespace) -> int:
             stream.close()
 
     return _exit_code(result, config)
+
+
+def _semantic_review(result: Any) -> None:
+    """Run the optional model review, and say on stderr exactly what it did.
+
+    The one place outside the layer that imports it, and only once it has been
+    asked for: a scan without ``--semantic`` never loads this code, the SDK, or
+    anything that can reach a network.
+    """
+    from skillsniff.semantic.claude import ClaudeProvider
+    from skillsniff.semantic.provider import SemanticUnavailable
+    from skillsniff.semantic.review import REASONS, mark_unreviewed, review_scan
+
+    try:
+        provider = ClaudeProvider()
+        provider.prepare()
+    except SemanticUnavailable as exc:
+        # Asked for and not done: say so, and record it against every skill.
+        notes = mark_unreviewed(result, exc.reason)
+        explanation = REASONS.get(exc.reason, REASONS["provider-failed"])
+        print(
+            f"skillsniff: model review did not run: {explanation}. Nothing was sent; "
+            f"{len(notes)} skill(s) NOT reviewed.",
+            file=sys.stderr,
+        )
+        return
+    fallback = " The service may answer with another model if this one declines." if provider.fallbacks else ""
+    print(
+        f"skillsniff: model review is on: sending each skill's entry file to the Anthropic API "
+        f"({provider.model}). Its judgments are advisory and unmeasured.{fallback}",
+        file=sys.stderr,
+    )
+    notes = review_scan(result, provider)
+    result.skills.sort(key=lambda s: (s.risk.verdict.rank, s.name))
+    reviewed = sum(note.outcome != "not-reviewed" for note in notes)
+    flagged = sum(note.outcome == "finding" for note in notes)
+    print(f"skillsniff: model review: {reviewed} of {len(notes)} skill(s) reviewed, {flagged} flagged",
+          file=sys.stderr)
+    missed: dict[str, int] = {}
+    for note in notes:
+        if note.outcome == "not-reviewed":
+            missed[note.explanation] = missed.get(note.explanation, 0) + 1
+    for explanation, count in sorted(missed.items()):
+        print(f"skillsniff: model review: {count} skill(s) NOT reviewed: {explanation}", file=sys.stderr)
 
 
 def cmd_inspect(args: argparse.Namespace) -> int:
