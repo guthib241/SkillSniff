@@ -88,8 +88,11 @@ skillsniff scan ./my-skills
 skillsniff approve ./my-skills/release-notes --by "A. Reviewer"
 skillsniff guard ./my-skills</code></pre>
 
-  <p>It runs offline. The scanner makes no network requests, has no telemetry, and never
-  executes what it reads.</p>
+  <p>It runs offline. A scan makes no network requests, has no telemetry, and never
+  executes what it reads. The one exception is an optional model review
+  (<code>scan --semantic</code>) that sends each skill's <code>SKILL.md</code> to the
+  Anthropic API. It is off unless you pass the flag, it is experimental, and how well it
+  judges has not been measured.</p>
 
   <h2>Inside an agent</h2>
   <p>The same guard runs as a Claude Code hook, so a skill that changed since it was
