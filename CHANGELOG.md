@@ -49,8 +49,20 @@ verdict of 57,338 moves: a row ClawScan judged suspicious, a video API
 pass-through that describes itself as one that "bypasses content filtering
 restrictions", goes from CLEAR to BLOCK. No row ClawScan judged clean changes
 verdict. These figures are on the data the rules were written
-against, and say nothing about skills they were not. Pre-registration 4
-measures that.
+against, and say nothing about skills they were not.
+
+### Measured: no gain on attacks the rules were not written against
+
+Pre-registration 4, measured once on 4 December 2026, before and after these
+rules: on 188 SkillHarm attacks not seen before, BLOCK recall was 0.032
+[0.015, 0.068] in both. On a real ClawHub malware campaign, 0.468 and 0.476.
+The rules changed one verdict in 4,361 test skills. By the rule fixed in
+advance, this work did not measurably improve blocking of instruction-level
+attacks, and the README says so. The same run found that SkillSniff, 0.3.0
+included, blocks 0.101 [0.091, 0.113] of recent ClawHub skills that ClawScan
+judged clean; 147 of those 303 are one publisher's template telling the agent
+"do not ask the user". NVIDIA's SkillSpector, pre-registered for the same
+skills, was not run. Details: docs/EXTERNAL_VALIDATION.md.
 
 ## [0.3.0] — 2026-12-04
 

@@ -240,6 +240,24 @@ no script behind them and are withdrawn rather than compared.
 | `split_words` agrees with `shlex.split` on 400,000 random inputs | MEASURED | a seeded fuzz during development; 20,000 of the same kind run in `tests/unit/test_analysis.py::TestSplitWords` |
 | No verdict and no finding moved on 57,338 ClawHub development rows | MEASURED | `scripts/clawhub_dev_scan.py` on `1fad923` and on this change, then `--compare` |
 
+## Pre-registration 4 — instruction-level rules on skills they were not written against
+
+Measured once, 2026-12-04, by `python scripts/prereg4_eval.py` (fetch, materialise,
+scan with each tree, report). SkillSniff 0.3.0 is `6e71919`; the new rules are
+`7595bc9`. Protocol, harness defect and every figure:
+[EXTERNAL_VALIDATION.md](docs/EXTERNAL_VALIDATION.md#results-of-pre-registration-4).
+
+| Claim | Kind | Source |
+|---|---|---|
+| 188 SkillHarm attacks not seen before | DERIVED | poisoned skills whose normalised `SKILL.md` matches no MaliciousSkillBench test member; `materialise` step |
+| 0.032 blocked, before and after | MEASURED | `docs/results/prereg4-2026-12-04/summary.json`, `skillharm.headline_not_in_msb_test.block.malicious` for both tools (6 / 188) |
+| 124 campaign skills | DERIVED | malicious rows of `yoonholee/agent-skill-malware` at `5cff435d`; none excluded |
+| 0.468 and 0.476 blocked | MEASURED | `docs/results/prereg4-2026-12-04/summary.json`, `campaign.all.block.malicious` (58 and 59 / 124) |
+| 2,995 recent ClawHub skills judged clean | DERIVED | 3,000 drawn with seed 20261204 from 34,131 rows absent from the frozen snapshot; 5 were suspicious |
+| 0.101 blocked, before and after | MEASURED | `docs/results/prereg4-2026-12-04/summary.json`, `live.all.block.normal` (303 / 2,995) |
+| 0.180 to 0.220 on development data | MEASURED | MaliciousSkillBench development rows, 3,845 malicious, scanned before and after; development figures, not a measurement |
+| One verdict changed in 4,361 | MEASURED | the two `predictions-*.jsonl` files differ on one row |
+
 ## The optional model review — behaviour tested, judgments unmeasured
 
 Nothing here is a claim about how well the model judges. These are claims

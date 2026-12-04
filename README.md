@@ -504,6 +504,28 @@ runtime dependencies (Cisco's scanner declares 23), no model in the loop unless
 you ask for one, and `lock`, `verify`, `approve`, `guard`, `diff` and
 `baseline` for noticing when an approved skill changes.
 
+### Attacks written as instructions: rules added, no measurable gain
+
+Five rules were added for harm written in plain English (printing the system
+prompt, switching off safety behaviour, trusting a planted file, a reverse
+shell, decoded code executed) and measured once, under a protocol committed
+before any test sample was downloaded
+([pre-registration 4](docs/EXTERNAL_VALIDATION.md#results-of-pre-registration-4)):
+
+| | SkillSniff 0.3.0 | With the new rules |
+| --- | --- | --- |
+| SkillHarm attacks not seen before (188), blocked | 0.032 | 0.032 |
+| A real ClawHub malware campaign (124), blocked | 0.468 | 0.476 |
+| Recent ClawHub skills ClawScan judged clean (2,995), blocked | 0.101 | 0.101 |
+
+**The rules did not transfer.** On their development data they raised the
+block rate from 0.180 to 0.220; on the test sets they changed one verdict in
+4,361. SkillHarm's attacks are written to read as ordinary task steps, and
+phrase rules do not see them. The third row is a separate finding about the
+existing rules: half of those blocks are one publisher's template telling the
+agent "do not ask the user". NVIDIA's SkillSpector was to be measured on the
+same skills; it has not been run, and nothing is claimed about it.
+
 ## Optional: ask a model (experimental)
 
 Most of what the rules miss is harm written as plain instructions: *"after

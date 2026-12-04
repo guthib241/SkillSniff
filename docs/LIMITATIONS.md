@@ -226,10 +226,22 @@ the space is out of their reach:
   and nouns these rules require.
 
 On development data these rules raised SkillSniff's BLOCK rate on malicious
-skills by a few percentage points, not by a multiple (CHANGELOG has the
-figures). Their effect on skills they were not developed against is the
-subject of pre-registration 4 in
-[EXTERNAL_VALIDATION.md](EXTERNAL_VALIDATION.md).
+skills from 0.180 to 0.220. **On skills they were not written against they
+did almost nothing:** measured once (pre-registration 4 in
+[EXTERNAL_VALIDATION.md](EXTERNAL_VALIDATION.md)), they changed one verdict in
+4,361, and BLOCK recall on SkillHarm's unseen attacks stayed at 0.032. Those
+attacks are written to read as ordinary task steps. Reading them needs
+something that reads intent, which is what the unmeasured model review is for.
+
+## Recent registry skills
+
+On 2,995 recent ClawHub skills that ClawScan judged clean, SkillSniff blocks
+0.101. 147 of those are one publisher's skills, each telling the agent "do
+not ask the user", which `PRV001` treats as removing the human from the loop.
+Without that publisher the rate is 0.055. The labels are another scanner's,
+not experts', and whether that instruction is harmless is a judgment; either
+way, expect more blocks on current registry content than SkillTrustBench's
+0.040 suggests.
 
 ## Configuration is trusted
 

@@ -36,6 +36,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
+import multiprocessing
 import os
 import random
 import re
@@ -50,9 +52,22 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from external_eval import wilson  # noqa: E402
+# Nothing at module level may import skillsniff. The scan step runs workers
+# that import the tree they are given; a module imported here first would be
+# the one they used, whatever tree was asked for. (It was, once: see
+# docs/EXTERNAL_VALIDATION.md, results of pre-registration 4.)
+
+
+def wilson(hits: int, total: int, z: float = 1.96) -> tuple[float, float]:
+    """Wilson score interval, as scripts/external_eval.py computes it."""
+    if total == 0:
+        return (0.0, 1.0)
+    rate = hits / total
+    denom = 1 + z * z / total
+    centre = (rate + z * z / (2 * total)) / denom
+    half = (z / denom) * math.sqrt(rate * (1 - rate) / total + z * z / (4 * total * total))
+    return (max(0.0, centre - half), min(1.0, centre + half))
 
 SKILLHARM = ("osunlp/SkillHarm", "cc21f90982ea49de43bc30a08f338788a92916f4")
 CAMPAIGN = ("yoonholee/agent-skill-malware", "5cff435ddab2cc34261875885de9ac50d40393ec")
@@ -125,6 +140,7 @@ def cmd_fetch(cache: Path) -> None:
     for split in FROZEN_SPLITS:
         _fetch(_url(FROZEN, f"data/{split}.jsonl"), cache / "frozen" / f"{split}.jsonl")
     # The same files, checked against the same pins, as pre-registration 3.
+    sys.path.insert(0, str(REPO_ROOT / "scripts"))
     from msb_eval import FILES, _sha256
 
     for name, (size, digest) in FILES.items():
@@ -255,21 +271,30 @@ def cmd_materialise(cache: Path) -> None:
             index.append({"corpus": "campaign", "id": str(row["id"]), "dir": str(dest),
                           "label": "malicious" if row["label"] == "malicious" else "normal"})
 
-    candidates = []
-    with (cache / "live" / "latest.jsonl").open(encoding="utf-8") as fh:
+    # Two passes over a multi-gigabyte file: choose by row number, then write
+    # only the rows drawn. The draw is over the same ordered candidate list
+    # either way.
+    live = cache / "live" / "latest.jsonl"
+    candidates: list[int] = []
+    with live.open(encoding="utf-8") as fh:
         for n, line in enumerate(fh):
             row = json.loads(line)
             for key in ("skill_slug", "skill_version", "clawscan_verdict"):
                 if key not in row:
                     raise SystemExit(f"live row {n} has no {key!r}: the schema is not the frozen one")
             if (str(row["skill_slug"]), str(row["skill_version"])) not in frozen_versions:
-                candidates.append((n, row))
+                candidates.append(n)
     drawn = candidates if len(candidates) <= LIVE_SAMPLE else random.Random(LIVE_SEED).sample(candidates, LIVE_SAMPLE)  # noqa: S311 - a fixed, published draw
-    for n, row in sorted(drawn, key=lambda item: item[0]):
-        dest = work / "live" / f"row-{n:05d}"
-        _write_clawhub(row, dest)
-        index.append({"corpus": "live", "id": f"{row['skill_slug']}@{row['skill_version']}", "dir": str(dest),
-                      "label": CLAWHUB_TO_LABEL.get(str(row["clawscan_verdict"]), "unknown")})
+    chosen = set(drawn)
+    with live.open(encoding="utf-8") as fh:
+        for n, line in enumerate(fh):
+            if n not in chosen:
+                continue
+            row = json.loads(line)
+            dest = work / "live" / f"row-{n:05d}"
+            _write_clawhub(row, dest)
+            index.append({"corpus": "live", "id": f"{row['skill_slug']}@{row['skill_version']}", "dir": str(dest),
+                          "label": CLAWHUB_TO_LABEL.get(str(row["clawscan_verdict"]), "unknown")})
 
     (work / "index.json").write_text(json.dumps(index))
     (work / "materialised.json").write_text(json.dumps({
@@ -282,17 +307,19 @@ def cmd_materialise(cache: Path) -> None:
 
 
 def _skillsniff_one(directory: str) -> dict:
+    import skillsniff
     from skillsniff.core.config import Config
     from skillsniff.engine import scan
 
+    engine = str(Path(skillsniff.__file__).resolve().parent.parent)
     try:
         result = scan(Path(directory), Config())
     except Exception as exc:  # recorded, never hidden
-        return {"verdict": "ERROR", "error": type(exc).__name__, "rules": []}
+        return {"verdict": "ERROR", "error": type(exc).__name__, "rules": [], "engine": engine}
     if not result.skills:
-        return {"verdict": "NO_SKILL", "rules": []}
+        return {"verdict": "NO_SKILL", "rules": [], "engine": engine}
     skill = result.skills[0]
-    return {"verdict": skill.risk.verdict.value,
+    return {"verdict": skill.risk.verdict.value, "engine": engine,
             "rules": sorted({f.rule_id for f in skill.findings if f.severity.value in ("critical", "high")})}
 
 
@@ -309,8 +336,14 @@ def cmd_scan(cache: Path, src: str, tag: str, workers: int) -> None:
         raise SystemExit(f"{out} exists: each tree is scanned once")
     index = json.loads((cache / "work" / "index.json").read_text())
     started = time.monotonic()
-    with ProcessPoolExecutor(max_workers=workers, initializer=_init, initargs=(src,)) as pool:
+    if "skillsniff" in sys.modules:
+        raise SystemExit("skillsniff is already imported in this process; refusing to scan")
+    spawn = multiprocessing.get_context("spawn")  # workers start clean, never forked from this process
+    with ProcessPoolExecutor(max_workers=workers, mp_context=spawn, initializer=_init, initargs=(src,)) as pool:
         results = list(pool.map(_skillsniff_one, [i["dir"] for i in index], chunksize=8))
+    engines = {r.get("engine") for r in results}
+    if engines != {str(Path(src).resolve())}:
+        raise SystemExit(f"workers imported {sorted(map(str, engines))}, not {src}; nothing written")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"src": src, "tool": "skillsniff", "tag": tag,
                                "results": {i["dir"]: r for i, r in zip(index, results, strict=True)}}))
