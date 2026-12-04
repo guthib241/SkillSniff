@@ -43,6 +43,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
@@ -84,16 +85,22 @@ def _fetch(url: str, dest: Path) -> Path:
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
     partial = dest.with_name(dest.name + ".part")
-    for attempt in range(4):
+    for attempt in range(10):
         try:
             with urllib.request.urlopen(url, timeout=300) as response, partial.open("wb") as out:  # noqa: S310
                 shutil.copyfileobj(response, out, length=1 << 20)
             partial.rename(dest)
             return dest
-        except OSError:
-            if attempt == 3:
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (429, 500, 502, 503, 504) or attempt == 9:
                 raise
-            time.sleep(2 ** attempt)
+            # The Hub rate-limits per window; its Retry-After says how long.
+            retry_after = exc.headers.get("Retry-After") if exc.headers else None
+            time.sleep(min(300, int(retry_after)) if retry_after and retry_after.isdigit() else min(300, 5 * 2 ** attempt))
+        except OSError:
+            if attempt == 9:
+                raise
+            time.sleep(min(60, 2 ** attempt))
     return dest
 
 
@@ -109,7 +116,7 @@ def cmd_fetch(cache: Path) -> None:
     names = [s["rfilename"] for s in info["siblings"]]
     wanted = ["MANIFEST.json"] + [n for n in names if "/environment/skills/" in n or "/modified_skills/" in n]
     root = cache / "skillharm"
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(lambda n: _fetch(_url(SKILLHARM, n), root.joinpath(*_safe_rel(n).parts)), wanted))
     print(f"SkillHarm: {len(wanted)} files", file=sys.stderr)
     _fetch(_url(CAMPAIGN, "skills.jsonl"), cache / "campaign" / "skills.jsonl")
