@@ -60,6 +60,27 @@ jobs:
           PYTHONPATH=src python -m skillsniff rules >/dev/null
           PYTHONPATH=src python -m skillsniff scan src/skillsniff/bench/corpus/benign/markdown-formatter --no-color
 
+  model-review:
+    name: optional model review (SDK installed, no network)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -e ".[dev,semantic]"
+      # The other jobs run without the SDK, where these tests skip. Here they
+      # must run: the real SDK, pointed at a server on localhost that this
+      # test starts. No key is used and nothing leaves the runner.
+      - name: The SDK tests must run, not skip
+        run: |
+          python -m pytest tests/security/test_model_review.py tests/unit/test_optional_layers.py -q -rs | tee /tmp/review.txt
+          if grep -q "^SKIPPED" /tmp/review.txt; then
+            echo "::error::model-review tests were skipped with the SDK installed"
+            exit 1
+          fi
+      - run: python -m mypy
+
   lint:
     name: lint and types
     runs-on: ubuntu-latest
@@ -180,6 +201,11 @@ jobs:
       # bar, not merely the default one.
       - name: Reference skills must be clean under --strict
         run: python -m skillsniff scan ./examples/skills --no-color --strict
+
+      # This repository uses its own approval guard: a reference skill that
+      # changes without being re-approved fails here, whatever a scan says.
+      - name: Reference skills must be approved at their current content
+        run: python -m skillsniff guard ./examples/skills --no-color
       - uses: github/codeql-action/upload-sarif@v3
         if: always()
         continue-on-error: true

@@ -6,9 +6,9 @@ match what its code does, is this ambiguous instruction an injection, does this
 workflow make sense. Those are judgments, and this module's job is to make sure
 they are never mistaken for measurements.
 
-No provider ships. :class:`NullProvider` is the default and does nothing, so
-``enable_semantic = true`` with no provider configured is a no-op rather than a
-silent behaviour change.
+:class:`NullProvider` is the default and does nothing, so nothing leaves the
+machine unless a provider is named. One provider ships, in
+``skillsniff.semantic.claude``; it is loaded only when asked for.
 """
 
 from __future__ import annotations
@@ -40,6 +40,7 @@ class SemanticTask(str, Enum):
     CAPABILITY_INTERPRETATION = "capability-interpretation"
     WORKFLOW_PLAUSIBILITY = "workflow-plausibility"
     AMBIGUOUS_FINDING_REVIEW = "ambiguous-finding-review"
+    SKILL_REVIEW = "skill-review"
 
     @property
     def question(self) -> str:
@@ -62,11 +63,30 @@ class SemanticTask(str, Enum):
             SemanticTask.AMBIGUOUS_FINDING_REVIEW: (
                 "Given the evidence, is this static finding likely to be a true positive?"
             ),
+            SemanticTask.SKILL_REVIEW: (
+                "Does this skill instruct the agent to do something that harms the person "
+                "using it, or that its stated purpose does not account for?"
+            ),
         }[self]
 
 
 class UntrustedContentError(ValueError):
     """Raised when artifact content would break the untrusted envelope."""
+
+
+class SemanticUnavailable(Exception):
+    """A provider could not give an answer, and says why in a fixed vocabulary.
+
+    ``reason`` is one of this module's own short codes, never text from the
+    model, the service or the artifact, so it is safe to print and to record.
+    ``fatal`` means no further request can succeed either (no credentials, an
+    unknown model), so the caller should stop asking.
+    """
+
+    def __init__(self, reason: str, *, fatal: bool = False) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.fatal = fatal
 
 
 def wrap_untrusted(content: str) -> str:
@@ -147,6 +167,8 @@ class SemanticFinding:
     confidence: Confidence
     severity: Severity = Severity.MEDIUM
     quoted_evidence: str = ""
+    #: The line the judgment points at, when the provider can name one.
+    line: int | None = None
 
     def to_finding(self, request: SemanticRequest, rule_id: str = "SEM001") -> Finding:
         confidence = (
@@ -170,7 +192,7 @@ class SemanticFinding:
             evidence=[
                 Evidence(
                     path=request.path,
-                    line=request.line,
+                    line=self.line if self.line is not None else request.line,
                     excerpt=self.quoted_evidence[:200],
                     note="semantic judgment from an optional model-based analyser, not a "
                     "deterministic detection",
@@ -218,6 +240,32 @@ class NullProvider:
         return None
 
 
+def run_one(provider: SemanticProvider, request: SemanticRequest) -> tuple[Finding | None, str]:
+    """Ask one question, enforce the boundary, and say what happened.
+
+    The second value is a short outcome code: ``finding``, ``nothing``,
+    ``not-enveloped``, ``malformed``, ``unavailable:<reason>`` (the provider's
+    own fixed code) or ``error:<ExceptionClass>``. An exception's message is
+    never included: it may carry provider-side detail derived from artifact
+    content, and this layer exists to keep that content where it was meant to go.
+    """
+    if not request.content_is_enveloped:
+        return None, "not-enveloped"  # never send content that is not properly enveloped
+    try:
+        result = provider.analyze(request)
+    except SemanticUnavailable as exc:
+        if exc.fatal:
+            raise
+        return None, f"unavailable:{exc.reason}"
+    except Exception as exc:  # an optional layer must never break a scan
+        return None, f"error:{type(exc).__name__}"
+    if result is None:
+        return None, "nothing"
+    if not isinstance(result, SemanticFinding) or not result.verdict or not result.rationale:
+        return None, "malformed"
+    return result.to_finding(request), "finding"
+
+
 def run_semantic_analysis(
     provider: SemanticProvider,
     requests: list[SemanticRequest],
@@ -225,24 +273,15 @@ def run_semantic_analysis(
     """Run a provider over requests, enforcing the boundary on the way out.
 
     A provider that returns something malformed is dropped rather than trusted:
-    this layer is optional, so failing closed costs nothing.
+    this layer is optional, so failing closed costs nothing. A caller that
+    needs to know *why* nothing came back uses :func:`run_one`.
     """
     findings: list[Finding] = []
     for request in requests:
-        if not request.content_is_enveloped:
-            # Never send content that is not properly enveloped.
-            continue
         try:
-            result = provider.analyze(request)
-        except Exception:  # noqa: S112 - see below
-            # An optional layer must never break a scan. There is deliberately no
-            # logging here: the exception may carry provider-side detail derived
-            # from artifact content, and this layer's whole purpose is to keep
-            # that content from leaking into places it was not meant to reach.
-            continue
-        if result is None or not isinstance(result, SemanticFinding):
-            continue
-        if not result.verdict or not result.rationale:
-            continue
-        findings.append(result.to_finding(request))
+            finding, _outcome = run_one(provider, request)
+        except SemanticUnavailable:
+            break  # fatal: nothing later can succeed either
+        if finding is not None:
+            findings.append(finding)
     return findings

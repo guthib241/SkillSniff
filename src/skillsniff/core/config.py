@@ -159,19 +159,67 @@ def load_file(path: Path) -> Config:
     return from_mapping(section, path)
 
 
-def discover(start: Path) -> Config:
-    """Walk up from ``start`` looking for a config file; return defaults if none."""
+#: The names a skill's entry file may take; a directory holding one is a skill.
+_SKILL_ENTRY_NAMES = ("SKILL.md", "skill.md", "Skill.md")
+
+
+def _is_skill(directory: Path) -> bool:
+    return any((directory / name).is_file() for name in _SKILL_ENTRY_NAMES)
+
+
+def _config_in(directory: Path) -> Path | None:
+    for name in CONFIG_FILENAMES:
+        candidate = directory / name
+        if candidate.is_file():
+            return candidate
+    pyproject = directory / PYPROJECT
+    if pyproject.is_file():
+        try:
+            if load_file(pyproject).source is not None:
+                return pyproject
+        except ConfigError:
+            return pyproject  # it tries to configure this tool; let the caller see it fail or be ignored
+    return None
+
+
+def discover(start: Path, *, cwd: Path | None = None, ignored: list[Path] | None = None) -> Config:
+    """Find the configuration that applies to a scan of ``start``; defaults if none.
+
+    **What is being scanned never configures its own scan.** A skill that
+    ships ``.skillsniff.toml`` with ``ignore = ["EXE", "EXF", ...]`` used to
+    turn its own BLOCK into CLEAR, because discovery began inside the scan
+    target. Configuration is now read only from where the person running the
+    tool stands, or from above what they pointed it at:
+
+    * never from a directory that is a skill, or is inside one;
+    * from the target directory itself only when that is the working directory
+      or above it — pointing the tool at a directory is not trusting it;
+    * otherwise from the target's ancestors, nearest first, as before.
+
+    A configuration file passed over for either reason is appended to
+    ``ignored`` so the caller can say so; ``--config`` names one explicitly.
+    """
     current = start if start.is_dir() else start.parent
     current = current.resolve(strict=False)
+    here = (cwd or Path.cwd()).resolve(strict=False)
+    walk = (current, *current.parents)
 
-    for directory in (current, *current.parents):
-        for name in CONFIG_FILENAMES:
-            candidate = directory / name
-            if candidate.is_file():
-                return load_file(candidate)
-        pyproject = directory / PYPROJECT
-        if pyproject.is_file():
-            config = load_file(pyproject)
-            if config.source is not None:
-                return config
+    # Everything from the target up to the highest directory that is a skill
+    # is part of an artifact.
+    in_artifact = -1
+    for index, directory in enumerate(walk):
+        if _is_skill(directory):
+            in_artifact = index
+
+    for index, directory in enumerate(walk):
+        candidate = _config_in(directory)
+        if candidate is None:
+            continue
+        standing_in_it = directory == here or directory in here.parents
+        trusted = index > in_artifact and (index > 0 or standing_in_it)
+        if not trusted:
+            if ignored is not None:
+                ignored.append(candidate)
+            continue
+        return load_file(candidate)
     return Config()

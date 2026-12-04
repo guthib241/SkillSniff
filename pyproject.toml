@@ -33,6 +33,9 @@ dependencies = []
 
 [project.optional-dependencies]
 yaml = ["PyYAML>=6.0"]
+# The optional model review (`skillsniff scan --semantic`). Never needed, and
+# never imported, by a scan that does not ask for it.
+semantic = ["anthropic>=1.0"]
 dev = [
     "pytest>=8.0",
     "ruff>=0.6",
@@ -118,3 +121,9 @@ warn_unused_configs = true
 warn_redundant_casts = true
 no_implicit_optional = true
 strict_equality = true
+
+# The Anthropic SDK is an optional extra, imported in one place and only on
+# request. Type checking must pass whether or not it is installed.
+[[tool.mypy.overrides]]
+module = ["anthropic"]
+ignore_missing_imports = true

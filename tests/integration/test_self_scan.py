@@ -198,11 +198,49 @@ class TestSelfScan:
                     offenders.append(f"{path.relative_to(REPO_ROOT)}: {match.group(0)[:12]}…")
         assert not offenders, f"credential-shaped strings committed: {offenders}"
 
+    #: Directories a contributor's own tools write and git ignores. A type
+    #: checker's cache is not part of the repository, and its size says nothing
+    #: about what is committed.
+    TOOL_DIRECTORIES = frozenset({
+        ".git", ".mypy_cache", ".ruff_cache", ".pytest_cache", "__pycache__",
+        ".venv", "venv", "build", "dist", "node_modules", ".tox",
+    })
+
     def test_no_large_files_are_committed(self):
         limit = 2 * 1024 * 1024
         oversized = [
             f"{p.relative_to(REPO_ROOT)} ({p.stat().st_size} bytes)"
             for p in REPO_ROOT.rglob("*")
-            if p.is_file() and ".git/" not in p.as_posix() and p.stat().st_size > limit
+            if p.is_file()
+            and not self.TOOL_DIRECTORIES.intersection(p.relative_to(REPO_ROOT).parts)
+            and not any(part.endswith(".egg-info") for part in p.relative_to(REPO_ROOT).parts)
+            and p.stat().st_size > limit
         ]
         assert not oversized, f"unexpectedly large files: {oversized}"
+
+
+class TestTheRepositoryGuardsItsOwnSkills:
+    """Dogfood: the reference skills are approved, and a change to one fails here."""
+
+    def test_reference_skills_are_approved_at_their_current_content(self):
+        from skillsniff.provenance.approvals import guard
+
+        report = guard([REPO_ROOT / "examples" / "skills"], REPO_ROOT / "skillsniff-approved.json")
+        not_approved = {status.key: status.state for status in report.skills if status.state != "approved"}
+        assert not not_approved, (
+            f"reference skills changed without being re-approved: {not_approved}. Review the change, "
+            "then run: skillsniff approve examples/skills --all"
+        )
+        assert len(report.skills) == 4
+
+    def test_the_claude_code_example_is_the_tested_command(self):
+        import json
+
+        settings = json.loads((REPO_ROOT / "examples" / "claude-code" / "settings.json").read_text())
+        hooks = settings["hooks"]
+        assert set(hooks) == {"SessionStart", "PreToolUse"}
+        assert hooks["PreToolUse"][0]["matcher"] == "Skill"
+        for event in ("SessionStart", "PreToolUse"):
+            handler = hooks[event][0]["hooks"][0]
+            assert handler["type"] == "command"
+            assert handler["command"] == "skillsniff guard --claude-hook"

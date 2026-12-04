@@ -22,6 +22,7 @@ from typing import Any
 from skillsniff import __version__
 from skillsniff.core.config import Config, discover, load_file
 from skillsniff.core.errors import ConfigError, SkillSniffError, UsageError
+from skillsniff.core.fs import DEFAULT_EXCLUDES
 from skillsniff.core.limits import Limits
 from skillsniff.model.finding import Severity
 
@@ -91,6 +92,11 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("path", nargs="?", default=".", type=Path)
     scan.add_argument("--format", choices=FORMATS, default="terminal")
     scan.add_argument("-o", "--output", type=Path, help="write the report to a file")
+    scan.add_argument(
+        "--semantic", action="store_true",
+        help="also ask a language model about each skill; sends each SKILL.md to the Anthropic API "
+             "(experimental, unmeasured, needs 'skillsniff[semantic]')",
+    )
     _add_common(scan)
     scan.set_defaults(func=cmd_scan)
 
@@ -155,6 +161,36 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common(verify)
     verify.set_defaults(func=cmd_verify)
 
+    approve = sub.add_parser(
+        "approve",
+        help="record a reviewed skill, exactly as it is now, as approved",
+    )
+    approve.add_argument("path", type=Path, help="a skill, or with --all a directory of skills")
+    approve.add_argument("--approvals", type=Path, metavar="FILE",
+                         help="approvals file (default: ./skillsniff-approved.json)")
+    approve.add_argument("--by", default="", metavar="NAME", help="who approved it")
+    approve.add_argument("--note", default="", help="why, or a ticket reference")
+    approve.add_argument("--all", action="store_true", help="approve every skill under PATH")
+    approve.add_argument("--accept-risk", action="store_true",
+                         help="record the approval even when the verdict is BLOCK or INCONCLUSIVE")
+    _add_common(approve)
+    approve.set_defaults(func=cmd_approve)
+
+    guard = sub.add_parser(
+        "guard",
+        help="check that every skill is approved at its current content",
+    )
+    guard.add_argument("paths", nargs="*", type=Path, help="skills or directories of skills (default: .)")
+    guard.add_argument("--approvals", type=Path, metavar="FILE",
+                       help="approvals file (default: ./skillsniff-approved.json)")
+    guard.add_argument("--format", choices=("terminal", "json"), default="terminal")
+    guard.add_argument("--claude-hook", action="store_true",
+                       help="act as a Claude Code hook: read the event from stdin and answer it")
+    guard.add_argument("--warn-only", action="store_true",
+                       help="with --claude-hook, warn about an unapproved skill instead of blocking it")
+    _add_common(guard)
+    guard.set_defaults(func=cmd_guard)
+
     diff = sub.add_parser("diff", help="compare two versions of a skill")
     diff.add_argument("old", type=Path)
     diff.add_argument("new", type=Path)
@@ -198,7 +234,15 @@ def resolve_config(args: argparse.Namespace) -> Config:
         config = Config()
     else:
         target = getattr(args, "path", None) or getattr(args, "new", None) or Path(".")
-        config = discover(Path(target))
+        passed_over: list[Path] = []
+        config = discover(Path(target), ignored=passed_over)
+        for found in passed_over:
+            print(
+                f"skillsniff: not using the configuration file at {found}: it is part of what is "
+                f"being scanned. To use it, pass --config {found}",
+                file=sys.stderr,
+            )
+        _announce_loosening(config)
 
     if getattr(args, "select", None):
         config.select = tuple(_split_all(args.select))
@@ -245,6 +289,31 @@ def resolve_config(args: argparse.Namespace) -> Config:
     return config
 
 
+def _announce_loosening(config: Config) -> None:
+    """Say so, on stderr, when a discovered configuration narrows what a scan looks at.
+
+    A configuration found on the way up from a scan is trusted, but a person
+    reading a clean result should not have to remember that one exists.
+    """
+    if config.source is None:
+        return
+    parts: list[str] = []
+    if config.ignore:
+        parts.append("ignores " + ", ".join(config.ignore))
+    if config.select:
+        parts.append("runs only " + ", ".join(config.select))
+    extra = [pattern for pattern in config.exclude if pattern not in DEFAULT_EXCLUDES]
+    if extra:
+        parts.append("excludes " + ", ".join(extra))
+    if config.baseline is not None:
+        parts.append(f"applies the baseline {config.baseline}")
+    if not config.expand_archives:
+        parts.append("does not look inside archives")
+    if parts:
+        print(f"skillsniff: configuration {config.source} is in effect: it {'; '.join(parts)}",
+              file=sys.stderr)
+
+
 def _parse_severity(value: str, flag: str) -> Severity:
     try:
         return Severity.parse(value)
@@ -283,7 +352,10 @@ def _exit_code(result: Any, config: Config) -> int:
     if not config.gate:
         return EXIT_OK
     threshold = config.fail_on
-    if any(f.severity.rank <= threshold.rank for f in result.all_findings):
+    # A judgment never fails a build alone: advisory findings from the optional
+    # layers are reported and can raise a verdict to REVIEW, but the exit
+    # status is decided by deterministic findings only.
+    if any(f.severity.rank <= threshold.rank for f in result.all_findings if not f.advisory):
         return EXIT_FINDINGS
     return EXIT_OK
 
@@ -304,6 +376,18 @@ def cmd_scan(args: argparse.Namespace) -> int:
         for error in result.errors:
             print(f"skillsniff: {error}", file=sys.stderr)
         return EXIT_USAGE
+
+    # Sending anything off the machine takes the flag on this command line. A
+    # configuration file cannot turn it on: a file travels with a repository,
+    # and whoever wrote the repository should not decide what leaves the machine.
+    if args.semantic:
+        _semantic_review(result)
+    elif config.enable_semantic:
+        print(
+            "skillsniff: the configuration asks for the model review, which a file cannot turn on. "
+            "Nothing was sent. Pass --semantic to run it.",
+            file=sys.stderr,
+        )
 
     stream, should_close = _open_output(args)
     try:
@@ -327,6 +411,50 @@ def cmd_scan(args: argparse.Namespace) -> int:
             stream.close()
 
     return _exit_code(result, config)
+
+
+def _semantic_review(result: Any) -> None:
+    """Run the optional model review, and say on stderr exactly what it did.
+
+    The one place outside the layer that imports it, and only once it has been
+    asked for: a scan without ``--semantic`` never loads this code, the SDK, or
+    anything that can reach a network.
+    """
+    from skillsniff.semantic.claude import ClaudeProvider
+    from skillsniff.semantic.provider import SemanticUnavailable
+    from skillsniff.semantic.review import REASONS, mark_unreviewed, review_scan
+
+    try:
+        provider = ClaudeProvider()
+        provider.prepare()
+    except SemanticUnavailable as exc:
+        # Asked for and not done: say so, and record it against every skill.
+        notes = mark_unreviewed(result, exc.reason)
+        explanation = REASONS.get(exc.reason, REASONS["provider-failed"])
+        print(
+            f"skillsniff: model review did not run: {explanation}. Nothing was sent; "
+            f"{len(notes)} skill(s) NOT reviewed.",
+            file=sys.stderr,
+        )
+        return
+    fallback = " The service may answer with another model if this one declines." if provider.fallbacks else ""
+    print(
+        f"skillsniff: model review is on: sending each skill's entry file to the Anthropic API "
+        f"({provider.model}). Its judgments are advisory and unmeasured.{fallback}",
+        file=sys.stderr,
+    )
+    notes = review_scan(result, provider)
+    result.skills.sort(key=lambda s: (s.risk.verdict.rank, s.name))
+    reviewed = sum(note.outcome != "not-reviewed" for note in notes)
+    flagged = sum(note.outcome == "finding" for note in notes)
+    print(f"skillsniff: model review: {reviewed} of {len(notes)} skill(s) reviewed, {flagged} flagged",
+          file=sys.stderr)
+    missed: dict[str, int] = {}
+    for note in notes:
+        if note.outcome == "not-reviewed":
+            missed[note.explanation] = missed.get(note.explanation, 0) + 1
+    for explanation, count in sorted(missed.items()):
+        print(f"skillsniff: model review: {count} skill(s) NOT reviewed: {explanation}", file=sys.stderr)
 
 
 def cmd_inspect(args: argparse.Namespace) -> int:
@@ -797,6 +925,136 @@ def cmd_verify(args: argparse.Namespace) -> int:
             print(f"    {style('no changes since the lockfile was written', 'dim')}")
         print()
     return EXIT_OK if report.ok else EXIT_FINDINGS
+
+
+def cmd_approve(args: argparse.Namespace) -> int:
+    from skillsniff.core.limits import Budget
+    from skillsniff.model.skill import discover_skills, find_entry
+    from skillsniff.provenance.approvals import DEFAULT_APPROVALS_NAME, approve
+
+    config = resolve_config(args)
+    path = args.path.resolve()
+    approvals = args.approvals or Path(DEFAULT_APPROVALS_NAME)
+    try:
+        if path.is_dir() and find_entry(path) is not None:
+            targets = [path]
+        else:
+            found = discover_skills(path, Budget(limits=config.limits), excludes=config.exclude,
+                                    expand_archives=False)
+            targets = [skill.root for skill in found]
+            if not targets:
+                print(f"skillsniff: no SKILL.md found under {path}", file=sys.stderr)
+                return EXIT_USAGE
+            if not args.all:
+                print(
+                    f"skillsniff: {path} holds {len(targets)} skill(s). Approve one by its own "
+                    "path, or pass --all to approve every one of them after reviewing them.",
+                    file=sys.stderr,
+                )
+                return EXIT_USAGE
+        outcomes = [
+            approve(target, approvals, config, by=args.by, note=args.note, accept_risk=args.accept_risk)
+            for target in targets
+        ]
+    except SkillSniffError as exc:
+        print(f"skillsniff: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+
+    for outcome in outcomes:
+        if outcome.approved:
+            print(f"skillsniff: approved {outcome.key}  (verdict {outcome.verdict})")
+        else:
+            print(f"skillsniff: NOT approved {outcome.key}: {outcome.reason}", file=sys.stderr)
+    if any(outcome.approved for outcome in outcomes):
+        print(f"skillsniff: wrote {approvals}")
+    return EXIT_OK if all(outcome.approved for outcome in outcomes) else EXIT_FINDINGS
+
+
+def cmd_guard(args: argparse.Namespace) -> int:
+    import json
+
+    from skillsniff.provenance.approvals import DEFAULT_APPROVALS_NAME, guard
+
+    if args.claude_hook:
+        return _guard_hook(args)
+
+    config = resolve_config(args)
+    approvals = args.approvals or Path(DEFAULT_APPROVALS_NAME)
+    roots = [p.resolve() for p in (args.paths or [Path(".")])]
+    missing_roots = [str(root) for root in roots if not root.exists()]
+    if missing_roots:
+        print(f"skillsniff: no such path: {', '.join(missing_roots)}", file=sys.stderr)
+        return EXIT_USAGE
+    try:
+        report = guard(roots, approvals, config)
+    except SkillSniffError as exc:
+        print(f"skillsniff: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+
+    if args.format == "json":
+        json.dump(report.as_dict(), sys.stdout, indent=2)
+        print()
+        return EXIT_OK if report.ok else EXIT_FINDINGS
+
+    from skillsniff.provenance.hook import safe_text
+    from skillsniff.report.style import Style
+
+    def neutralise(value: str) -> str:
+        # Skill-controlled text: no control characters or escape sequences reach the terminal.
+        return safe_text(value, 200)
+
+    style = Style(_color_enabled(args, sys.stdout))
+    labels = {"approved": ("APPROVED", "ok"), "changed": ("CHANGED", "high"), "unapproved": ("UNAPPROVED", "medium")}
+    print()
+    if not report.skills:
+        print(f"  {style('no skills found', 'dim')}")
+    for status in report.skills:
+        label, colour = labels[status.state]
+        detail = f"verdict {status.verdict}"
+        if status.approved_at:
+            detail += f" · approved {status.approved_at[:10]}"
+            if status.approved_by:
+                detail += f" by {neutralise(status.approved_by)}"
+        print(f"  {style(label.ljust(10), colour)}  {style(neutralise(status.key), 'bold')}  {style(detail, 'dim')}")
+        for change in status.changes:
+            print(f"      {change.severity.rjust(8)}  {neutralise(change.detail)}")
+    for key in report.missing:
+        print(f"  {style('MISSING'.ljust(10), 'dim')}  {neutralise(key)}  {style('approved, but no longer here', 'dim')}")
+    counts = report.counts()
+    print()
+    print(f"  {counts['approved']} approved · {counts['changed']} changed · {counts['unapproved']} unapproved"
+          f"  {style('(' + str(approvals) + ')', 'dim')}")
+    if not report.ok:
+        print(f"  {style('Review what is listed, then record it with: skillsniff approve <path>', 'dim')}")
+    print()
+    return EXIT_OK if report.ok else EXIT_FINDINGS
+
+
+def _guard_hook(args: argparse.Namespace) -> int:
+    """Answer one Claude Code hook event read from stdin."""
+    from skillsniff.provenance.hook import EXIT_NOTICE, parse_event, respond
+
+    event = parse_event(sys.stdin.read(1 << 20))
+    if event is None:
+        print("skillsniff guard: the hook event on stdin was not a JSON object", file=sys.stderr)
+        return EXIT_NOTICE
+    try:
+        config = resolve_config(args)
+        response = respond(
+            event,
+            roots=list(args.paths) or None,
+            approvals_path=args.approvals,
+            config=config,
+            warn_only=args.warn_only,
+        )
+    except Exception as exc:  # a hook must report, never crash the session it guards
+        print(f"skillsniff guard could not run: {type(exc).__name__}", file=sys.stderr)
+        return EXIT_NOTICE
+    if response.stdout:
+        print(response.stdout)
+    if response.stderr:
+        print(response.stderr, file=sys.stderr)
+    return response.exit_code
 
 
 def cmd_diff(args: argparse.Namespace) -> int:

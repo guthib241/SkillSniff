@@ -76,6 +76,51 @@ def _rule_descriptor(rule_id: str) -> dict[str, Any] | None:
     return descriptor
 
 
+def _level(finding: Finding) -> str:
+    """The SARIF level of one finding.
+
+    An advisory finding is a judgment from an optional layer, not a detection.
+    It is reported, but never at ``error``: code-scanning checks fail on that
+    level, and a judgment must not fail a build alone.
+    """
+    level = _LEVEL[finding.severity]
+    return "warning" if finding.advisory and level == "error" else level
+
+
+def _security_severity(finding: Finding) -> str:
+    score = _SECURITY_SEVERITY[finding.severity]
+    return min(score, _SECURITY_SEVERITY[Severity.MEDIUM], key=float) if finding.advisory else score
+
+
+def _advisory_descriptor(finding: Finding) -> dict[str, Any]:
+    """A descriptor for a finding that no registered rule produced.
+
+    The optional layers report under ids that are not detection rules. Their
+    descriptor is built from the finding's own fixed wording, so a result is
+    never left pointing at a rule the report does not describe.
+    """
+    full = finding.explanation
+    if finding.impact:
+        full += f"\n\n**Impact.** {finding.impact}"
+    if finding.remediation:
+        full += f"\n\n**Remediation.** {finding.remediation}"
+    return {
+        "id": finding.rule_id,
+        "name": _pascal(finding.rule_id, "Advisory judgment"),
+        "shortDescription": {"text": "Advisory judgment from an optional analysis layer"},
+        "fullDescription": {"text": finding.explanation or "Advisory judgment."},
+        "help": {"text": full, "markdown": full},
+        "defaultConfiguration": {"level": "warning"},
+        "properties": {
+            "tags": [finding.family, "advisory"],
+            "security-severity": _SECURITY_SEVERITY[Severity.MEDIUM],
+            "family": finding.family,
+            "advisory": True,
+            "experimental": True,
+        },
+    }
+
+
 def _pascal(rule_id: str, title: str) -> str:
     words = "".join(part.capitalize() for part in title.replace("/", " ").split() if part.isalnum())
     return f"{rule_id}{words}"[:120] or rule_id
@@ -135,12 +180,14 @@ def build(result: ScanResult) -> dict[str, Any]:
         for finding in skill.findings:
             if finding.rule_id not in seen:
                 descriptor = _rule_descriptor(finding.rule_id)
+                if descriptor is None and finding.advisory:
+                    descriptor = _advisory_descriptor(finding)
                 if descriptor:
                     seen[finding.rule_id] = descriptor
 
             entry: dict[str, Any] = {
                 "ruleId": finding.rule_id,
-                "level": _LEVEL[finding.severity],
+                "level": _level(finding),
                 "message": {"text": f"{finding.title}: {finding.message}" if finding.message else finding.title},
                 "locations": _location(finding, skill.path),
                 "properties": {
@@ -149,7 +196,7 @@ def build(result: ScanResult) -> dict[str, Any]:
                     "severity": finding.severity.value,
                     "confidence": finding.confidence.value,
                     "advisory": finding.advisory,
-                    "security-severity": _SECURITY_SEVERITY[finding.severity],
+                    "security-severity": _security_severity(finding),
                 },
             }
             if finding.confidence is Confidence.LOW:

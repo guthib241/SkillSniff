@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkillSniff</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --surface: #ffffff; --ink: #1c1b19; --muted: #5f5b53;
+    --line: #e2ded5; --accent: #0f5f6b; --warn-bg: #fff4e0; --warn-ink: #6b4300; --code-bg: #f2efe8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161a; --surface: #1c1f25; --ink: #ecebe6; --muted: #a39f95;
+      --line: #2e323a; --accent: #6fc3cf; --warn-bg: #2e2412; --warn-ink: #f0c877; --code-bg: #101216;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.6 ui-serif, Georgia, "Times New Roman", serif;
+  }
+  main { max-width: 46rem; margin: 0 auto; padding: 3rem 1rem 4rem; }
+  h1 { font-size: 2.4rem; line-height: 1.15; margin: 0 0 .4rem; letter-spacing: -0.01em; }
+  h2 { font-size: 1.25rem; margin: 2.6rem 0 .6rem; }
+  p { margin: .7rem 0; }
+  .lede { font-size: 1.2rem; color: var(--muted); margin-top: 0; }
+  a { color: var(--accent); }
+  code, pre { font: 14px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  code { background: var(--code-bg); padding: .1em .35em; border-radius: 4px; }
+  pre {
+    background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px;
+    padding: .9rem 1rem; overflow-x: auto; margin: .9rem 0;
+  }
+  pre code { background: none; padding: 0; }
+  .honest {
+    background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px;
+    padding: .9rem 1.1rem; margin: 1.4rem 0;
+  }
+  .honest strong { display: block; margin-bottom: .2rem; }
+  table { width: 100%; border-collapse: collapse; margin: .9rem 0; font-size: .96rem; }
+  th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td:first-child { white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  footer { margin-top: 3rem; color: var(--muted); font-size: .92rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>SkillSniff</h1>
+  <p class="lede">Security, trust and capability analysis for AI agent skills.</p>
+
+  <p>A skill is not documentation. Its text enters an agent's context and is read as
+  instruction, and its scripts run with the agent's privileges. SkillSniff reads all of a
+  skill before an agent does, and tells you what it can do, whether it admits it, and
+  whether it has changed since somebody approved it.</p>
+
+  <div class="honest">
+    <strong>What it is not</strong>
+    It is not a malware detector to rely on alone. Measured once on 5,516 expert-labelled
+    skills its rules had never seen, it blocked 27.1% of the malicious ones and 4.0% of the
+    normal ones. On the benchmark split Cisco's skill-scanner publishes against, it did
+    worse than that scanner's rules. Every result, including the bad ones, is in
+    <a href="https://huggingface.co/spaces/hugvarface/SkillSniff/blob/main/docs/EXTERNAL_VALIDATION.md">EXTERNAL_VALIDATION.md</a>.
+  </div>
+
+  <h2>What it is good for</h2>
+  <div class="scroll">
+  <table>
+    <tr><th>Question</th><th>Command</th><th>What you get</th></tr>
+    <tr><td>What can this skill do?</td><td><code>scan</code>, <code>inspect</code></td>
+        <td>Capabilities inferred from five independent sources, and the mismatch between what a skill says and what it does</td></tr>
+    <tr><td>Has it changed since approval?</td><td><code>approve</code>, <code>guard</code></td>
+        <td>Every file in the skill's directory, including the parts no scanner reads</td></tr>
+    <tr><td>What changed, in behaviour?</td><td><code>diff</code>, <code>verify</code></td>
+        <td>A new privileged capability is not the same event as a fixed typo</td></tr>
+    <tr><td>How much was actually read?</td><td>every command</td>
+        <td>A coverage ledger; a scan that could not read the artifact never says it is clear</td></tr>
+  </table>
+  </div>
+
+  <h2>Try it</h2>
+<pre><code>git clone https://huggingface.co/spaces/hugvarface/SkillSniff
+pip install ./SkillSniff          # Python 3.11+, no runtime dependencies
+
+skillsniff scan ./my-skills
+skillsniff approve ./my-skills/release-notes --by "A. Reviewer"
+skillsniff guard ./my-skills</code></pre>
+
+  <p>It runs offline. A scan makes no network requests, has no telemetry, and never
+  executes what it reads. The one exception is an optional model review
+  (<code>scan --semantic</code>) that sends each skill's <code>SKILL.md</code> to the
+  Anthropic API. It is off unless you pass the flag, it is experimental, and how well it
+  judges has not been measured.</p>
+
+  <h2>Inside an agent</h2>
+  <p>The same guard runs as a Claude Code hook, so a skill that changed since it was
+  approved is stopped before it enters the model's context. What the guard tells the
+  model is written by SkillSniff and contains nothing taken from the skill.</p>
+<pre><code>skillsniff guard --claude-hook</code></pre>
+
+  <h2>Read more</h2>
+  <p>
+    <a href="https://huggingface.co/spaces/hugvarface/SkillSniff/blob/main/README.md">README</a> ·
+    <a href="https://huggingface.co/spaces/hugvarface/SkillSniff/blob/main/docs/ADOPTION.md">Adopting it in an organisation</a> ·
+    <a href="https://huggingface.co/spaces/hugvarface/SkillSniff/blob/main/docs/LIMITATIONS.md">Limitations</a> ·
+    <a href="https://huggingface.co/spaces/hugvarface/SkillSniff/blob/main/CLAIMS.md">Where every figure comes from</a>
+  </p>
+
+  <footer>MIT licence. A clean result means no issues were detected by the enabled checks.
+  It is not a guarantee that a skill is safe.</footer>
+</main>
+</body>
+</html>

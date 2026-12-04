@@ -200,35 +200,67 @@ sample system prompt is not instructing the agent — but an author who knows
 this can reach for it. The finding is still printed; nothing is dropped
 silently.
 
+## Configuration is trusted
+
+A configuration file found above the scan target, or in the directory you run
+from, is trusted, and it can turn rules off. That is announced on stderr every
+time it narrows a scan, but a planted file in a directory you choose to stand
+in, or in a parent directory you do not control, still takes effect. Standing
+inside an untrusted tree and scanning it is the case to avoid; `--no-config`
+ignores discovery altogether. JSON and SARIF output do not carry the
+announcement.
+
+## Change control: lock, verify, approve, guard
+
+- **A lockfile does not cover what the scanner does not read.** `lock` hashes
+  analysed files, so a change inside `node_modules` or `.venv`, or to a file
+  over the size limit, leaves `verify` satisfied. `approve` and `guard` hash
+  every file in the directory except `.git`, and are the ones to rely on for
+  "nothing changed".
+- **An approval is not a signature.** It is a record in
+  `skillsniff-approved.json`; whoever can edit that file can approve. Put it
+  under code review.
+- **The guard sees skills on disk under the directories it is given.** A skill
+  supplied by a plugin or built into the runtime is not resolved, and the
+  guard passes it without comment.
+- **The guard checks at two moments, not continuously.** A skill rewritten
+  between the check and the read is not caught.
+- **The hook has not been run inside a live Claude Code session by this
+  project.** Its answers are tested against the documented hook contract.
+  Whether a block holds depends on the runtime honouring that contract,
+  including what it does when a hook times out.
+- **Approving is a person's judgement, and can be wrong.** The guard holds the
+  line a person drew; it does not check that the line was drawn well.
+
 ## Performance
 
-Measured on 2026-11-14, Python 3.11.18, x86_64, one core, median of 7 runs.
+Measured on 2026-11-21, Python 3.11.18, x86_64, one core, median of 7 runs.
 Every row is generated and re-measured by `python scripts/perf_table.py`, so
 the table can be reproduced on any machine; absolute times depend on that
-machine. Every row is 15–30% slower than on 2026-11-13, including inputs the
-shell changes of that day cannot touch, and that is the machine: on identical
-inputs here, the code before and after those changes times the same (the
-padded script, 302 ms before and 293 ms after; the benchmark corpus, 4.1 and
-4.0 ms per skill). (The table dated 2026-09-09 had no script behind it and its
-inputs are not recoverable, so its rows are not comparable with these.)
+machine and on the day. The same code has measured between 3.4 and 4.4 ms on
+the minimal skill across three runs on this one, so read these as orders of
+magnitude. (The table dated 2026-09-09 had no script behind it and its inputs
+are not recoverable, so its rows are not comparable with these.)
 
 | Input shape | Median | Files |
 | --- | --- | --- |
 | Minimal skill (1 file) | 4.4 ms | 1 |
-| Typical skill (10 files, references + script) | 157 ms | 11 |
-| Large skill (70 files, ~2 MB) | 5.8 s | 71 |
-| Archive with 200 entries | 283 ms | 2 |
+| Typical skill (10 files, references + script) | 165 ms | 11 |
+| Large skill (70 files, ~2 MB) | 6.1 s | 71 |
+| Archive with 200 entries | 329 ms | 2 |
 | One 1 MB line (padding / minified) | 1.9 s | 2 |
-| 100 encoded regions | 34 ms | 2 |
+| 100 encoded regions | 46 ms | 2 |
 | One 1 MB JavaScript file (minified) | 3.3 s | 2 |
-| Script padded with 100,000 blank lines | 280 ms | 2 |
-| Whole 58-case benchmark corpus | 4.0 ms per skill | — |
+| One 1 MB line in a shell script | 2.8 s | 2 |
+| Script padded with 100,000 blank lines | 279 ms | 2 |
+| Whole 58-case benchmark corpus | 4.3 ms per skill | — |
 
-Peak RSS across all of the above: ~115 MB.
+Peak RSS across all of the above: ~132 MB.
 
-One shape is far worse and is not in the table: a single 1 MB line inside a
-shell script takes about 21 s, because Python's `shlex` tokenises one long
-token in quadratic time. The roadmap records it.
+A 1 MB line in a shell script used to be the worst case by far: about 21 s for
+one long word, and minutes for a line of pipes. `python scripts/perf_table.py
+--shell-lines` scans ten such lines built to defeat a tokeniser; each now
+takes between 2.3 and 6.2 s.
 
 Cost scales with total *bytes of text*, not file count: the dominant work is
 Unicode normalisation and pattern matching over each file's projections. A 1 MB
@@ -240,12 +272,49 @@ Hitting any of them is recorded as a coverage gap and downgrades confidence
 rather than failing silently. A skill large enough to exhaust the budget will
 return `INCONCLUSIVE`, which is the correct answer.
 
+## The optional model review
+
+`skillsniff scan --semantic` asks a language model about each skill. It is
+experimental, and these are its limits:
+
+- **Its judgments are unmeasured.** No recall and no false-positive rate has
+  been measured for it by this project. Nothing in this repository's measured
+  results includes it.
+- **It has not been run against the live API by this project.** The request it
+  sends and its handling of findings, refusals, truncated and malformed
+  replies, and each class of API error are tested with the real SDK against a
+  local stand-in server. Whether the live service accepts the request exactly
+  as sent, and what the model actually says about real skills, is untested
+  here.
+- **It reads one file per skill.** Only the entry file (`SKILL.md`) is sent.
+  Harm that lives in a script, a reference document or a bundled archive is
+  not seen by it.
+- **It reports one concern per skill:** the one the model judges most serious.
+- **It sends content to a third party.** The entry file's text, the skill's
+  directory name, the capability names static analysis found and the static
+  verdict go to the Anthropic API under your credentials. A file in which the
+  scan found a hardcoded credential (`CRE002`) is withheld; a secret that rule
+  does not recognise is sent with the rest of the file.
+- **The reader can be steered, within limits.** The model reads text an
+  attacker wrote. It cannot put words into a report, because its reply is a
+  category, two levels and a line number, and the report's text is this
+  tool's. It can still be argued into answering "nothing", and that is
+  indistinguishable from an honest "nothing". This is why its silence means
+  nothing.
+- **A model may decline.** Text describing an attack can trip the service's
+  safety filter. That skill is recorded as not reviewed. With fallbacks on
+  (the default) the service may answer with a different model, which the
+  finding names.
+- **It is not reproducible in the way the rules are.** The same skill can get
+  a different answer on another day or from another model version.
+- **It costs money and time:** one request per skill, billed to your account.
+
 ## What is *not* implemented
 
 Named honestly, because a roadmap item described in the present tense is a lie:
 
-- **Semantic / LLM analysis** — contract implemented and tested in
-  `skillsniff.semantic`; **no provider exists**, and the default returns nothing
+- **A measured model review** — a provider exists and is experimental (see
+  above); **no measurement of its judgments exists**
 - **Behavioural sandbox** — contract implemented and tested in
   `skillsniff.sandbox`; **no runner exists**, and the default refuses rather
   than returning an empty report

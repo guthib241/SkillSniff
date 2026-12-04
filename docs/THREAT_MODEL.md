@@ -129,16 +129,37 @@ LLM prompt.
 **Mitigation.** `CRE002` redacts every matched credential and reports only a
 prefix and length; a test asserts the full secret never appears in output.
 Lockfiles record relative paths only, and credentials embedded in a git remote
-URL are stripped before recording. No content leaves the machine: there is no
-network access and no model in the loop.
+URL are stripped before recording. A scan sends nothing off the machine: there
+is no network access and no model in the loop.
+
+The exception is the optional model review, which exists to send a skill's
+entry file to the Anthropic API. It runs only when `--semantic` is passed on
+the command line; a configuration file, which an attacker's repository can
+carry, cannot turn it on. A file in which the scan found a hardcoded credential
+is not sent. That protection is as good as `CRE002` and no better: a secret the
+rule does not recognise goes out with the file.
 
 ### Attacker goal: poison the analysis through the analyser
 
-If a semantic layer is ever added, scanned content must never become
-system or developer instructions to it. The interface is specified to pass
-artifact content as clearly-delimited untrusted data and to label every output as
-a semantic judgment rather than a fact. It is **not implemented**, so this is a
-design commitment rather than a shipped control.
+The optional model review hands an attacker's text to a language model, which
+is the one component here that can be talked to. Three controls bound what
+that can achieve, and each is tested:
+
+- **The text is data.** It travels in the user turn inside a delimited
+  envelope; the system prompt is fixed text that never contains it. A file
+  that contains the delimiter itself is refused rather than escaped.
+- **The reply has no words.** The model may return a category from a closed
+  list, a severity, a confidence and a line number. Anything else is rejected
+  as malformed. The finding a person or an agent reads is written by this tool
+  from fixed wording, plus the skill's own text at the cited line. A reply
+  written under the skill's influence has no channel into a report.
+- **The reply cannot clear anything.** It can add an advisory finding. It
+  cannot remove one, lower a verdict, produce `BLOCK`, or change an exit
+  status.
+
+**Residual risk, and it is real:** a skill can persuade the model to answer
+"nothing to report". That is why a quiet review is documented everywhere as
+carrying no information. The layer's judgments are unmeasured.
 
 ### Residual risk
 

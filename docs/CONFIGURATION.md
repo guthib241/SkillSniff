@@ -8,8 +8,32 @@ organisation permits" are different questions with different owners.
 ## Configuration
 
 `.skillsniff.toml` (or `skillsniff.toml`, or a `[tool.skillsniff]` table in
-`pyproject.toml`), discovered by walking up from the scan target to the
-filesystem root. Command-line flags always win.
+`pyproject.toml`). Command-line flags always win.
+
+### Where configuration is read from
+
+**What is being scanned never configures its own scan.** A skill that ships a
+configuration file with an `ignore` list would otherwise switch off the rules
+that catch it. Discovery walks up from the scan target to the filesystem
+root and takes the nearest configuration file that is trusted:
+
+| A configuration file in… | Used? |
+| --- | --- |
+| a directory above the scan target | Yes |
+| the scan target itself, when it is your working directory or above it | Yes |
+| the scan target itself, when you are standing somewhere else | No: pointing the tool at a directory is not trusting it |
+| a skill (a directory holding `SKILL.md`), or anything inside one | No, wherever you stand |
+
+A file passed over is named on stderr, with the flag that would use it:
+`--config PATH` names a configuration explicitly, and that is always
+honoured. A used configuration that narrows the scan (`ignore`, `select`,
+extra `exclude` patterns, a baseline, `expand_archives = false`) is also
+announced on stderr, so a clean result does not depend on remembering that a
+configuration exists.
+
+If a repository *is* a single skill, with `SKILL.md` at its root, its own
+configuration file is inside the skill and is not discovered: pass it with
+`--config`.
 
 ```toml
 [skillsniff]
@@ -29,8 +53,9 @@ ignore = ["QUA"]
 # Glob patterns skipped during traversal.
 exclude = ["fixtures/*", "vendor/*"]
 
-# Opt-in layers. Both default off: static analysis must stand alone.
-enable_semantic = false       # not implemented; see docs/ROADMAP.md
+# Reserved. Neither does anything in a file: the model review sends content
+# off the machine, so only `--semantic` on the command line turns it on.
+enable_semantic = false       # a scan says so and sends nothing if this is true
 enable_network = false        # not implemented
 
 expand_archives = true
