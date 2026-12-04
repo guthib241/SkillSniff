@@ -45,9 +45,9 @@ That EXF001 is not a pattern match. It is a dataflow observed in the Python AST,
 from an environment read to an HTTP sink, through two intermediate variables.
 
 > **Not released yet.** There is no PyPI package and no `v0.2.0` tag, so
-> `pip install skillsniff` and `uses: …@v0.2.0` do not resolve. Install from
-> source (below) until the first release lands. Everything else on this page
-> works today.
+> `pip install skillsniff`, `uses: …@v0.2.0` and the pre-commit `rev: v0.2.0`
+> do not resolve. Install from source (below) and pin a commit SHA until the
+> first release lands. Everything else on this page works today.
 
 ## Get it running
 
@@ -638,7 +638,7 @@ a failing gate still leaves you the full report.
 ```yaml
 repos:
   - repo: https://github.com/guthib241/SkillSniff
-    rev: v0.2.0
+    rev: v0.2.0                 # not tagged yet: use a commit SHA until it is
     hooks:
       - id: skillsniff            # only the skills this commit touched
       # - id: skillsniff-all      # the whole tree, every time
