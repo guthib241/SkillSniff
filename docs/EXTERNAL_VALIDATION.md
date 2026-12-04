@@ -1087,6 +1087,14 @@ SkillSniff's own corpus. **Not development data:** anything above, plus
 SkillTrustBench, ClawHub's `test` and `eval_holdout`, and MaliciousSkillBench's
 source-disjoint test split, which are spent.
 
+*Clarification, committed before any development:* MaliciousSkillBench's
+development rows include rows taken from other datasets. Those sourced from
+SkillTrustBench (2,783 malicious, 1,643 benign) and from "Agent Skill Malware"
+(30 malicious, which may be corpus 2) are excluded from development too. What
+remains is 3,845 malicious and 47 benign rows, from MalSkillBench,
+SkillSafetyBench, MaliciousAgentSkillsBench, AgentTrap, SkillLeakBench and
+SkillTrojan. The benign side of development is chiefly ClawHub's rows.
+
 ### Tools and configurations
 
 - **SkillSniff 0.3.0**, the release commit `6e7191900aea6f48d1d2fb46163a7d0c2643c8ad`: the baseline.
