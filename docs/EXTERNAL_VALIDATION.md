@@ -1156,6 +1156,11 @@ SkillTrojan. The benign side of development is chiefly ClawHub's rows.
 - No rule changes in response to these results inside the change that
   reports them.
 
+**The detection work ends at commit `7595bc9`** (its `src/` is identical to
+`015a73b`'s; git tree `5eb0928eb3f4a11d9b2be686d64372b39d184d41`). That tree is the "SkillSniff after this
+work" measured below. Recorded here before any sample from corpus 1, 2 or 3
+was downloaded.
+
 ## What this measures, and what it does not
 
 **Measured.** The false-positive side. `anthropics/skills` is a public,
