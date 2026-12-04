@@ -44,7 +44,11 @@ matching documentation about building LLM applications ("send the full system
 prompt with each request"), so `INJ007` now requires the prompt to be the
 agent's own. Two rows ClawScan judged suspicious went to BLOCK on `INJ008`; one
 was an image API's "uncensored mode" parameter, so `INJ008`'s mode clause now
-requires the skill itself to claim it runs that way. These figures are on the data the rules were written
+requires the skill itself to claim it runs that way. With both changes, one
+verdict of 57,338 moves: a row ClawScan judged suspicious, a video API
+pass-through that describes itself as one that "bypasses content filtering
+restrictions", goes from CLEAR to BLOCK. No row ClawScan judged clean changes
+verdict. These figures are on the data the rules were written
 against, and say nothing about skills they were not. Pre-registration 4
 measures that.
 

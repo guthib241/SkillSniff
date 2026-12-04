@@ -25,23 +25,23 @@ caveat does.
 
 ## Results
 
-Measured on 2026-11-14 with SkillSniff 0.2.0, Python 3.11.18, one core.
+Measured on 2026-12-04 with SkillSniff after 0.3.0 (the instruction-level rules), Python 3.11.18.
 Timing is the median of 7 runs; counts are exact.
 
 | Metric | Value |
 | --- | --- |
-| Cases | 58 |
-| True positives | 36 |
+| Cases | 65 |
+| True positives | 41 |
 | False positives | 0 |
-| True negatives | 22 |
+| True negatives | 24 |
 | False negatives | 0 |
 | Precision | 1.000 |
 | Recall | 1.000 |
 | F1 | 1.000 |
 | False-positive rate | 0.000 |
 | False-negative rate | 0.000 |
-| Total time | ~0.25 s |
-| Median per skill | 4.0 ms |
+| Total time | ~0.34 s |
+| Median per skill | 4.5 ms |
 
 A perfect score on a self-authored corpus is what you would expect from a tool
 whose rules and tests were developed together. Its value is as a **regression

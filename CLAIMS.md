@@ -29,24 +29,23 @@ is that it reports how often it is wrong. Three kinds of entry appear below:
 
 ## SkillSniffBench — the self-authored corpus
 
-Measured 2026-11-14, SkillSniff 0.2.0, Python 3.11.18, one core. Reproduce with
-`python -m skillsniff benchmark`. Timing is the median of 7 runs; counts are exact.
-On the same machine the same day, the code before that day's shell changes ran
-its 56 cases at 4.1 ms per skill, so the rise from the 3.5 ms recorded on
-2026-11-13 is the machine, not the change.
+Measured 2026-12-04, SkillSniff after 0.3.0 with the instruction-level rules,
+Python 3.11.18, x86_64. Reproduce with `python -m skillsniff benchmark`. Timing
+is the median of 7 runs; counts are exact. The 2026-11-14 figures (58 cases,
+4.0 ms) were before the seven cases and five rules added since.
 
 | Claim | Kind | Source |
 |---|---|---|
-| 58 cases | DERIVED | `ls src/skillsniff/bench/corpus/*/ \| wc -l` — 36 malicious, 4 benign, 18 hard negatives |
-| 36 true positives | MEASURED | `python -m skillsniff benchmark` |
-| 22 true negatives | MEASURED | same (4 benign + 18 hard negatives) |
+| 65 cases | DERIVED | `ls src/skillsniff/bench/corpus/*/ \| wc -l` — 41 malicious, 4 benign, 20 hard negatives |
+| 41 true positives | MEASURED | `python -m skillsniff benchmark` |
+| 24 true negatives | MEASURED | same (4 benign + 20 hard negatives) |
 | precision 1.000 | MEASURED | same |
 | recall 1.000 | MEASURED | same |
 | F1 1.000 | MEASURED | same |
 | false-positive rate 0.000 | MEASURED | same |
 | false-negative rate 0.000 | MEASURED | same |
-| ~0.25 s total | MEASURED | same; 7 runs gave 223–317 ms |
-| 4.0 ms median per skill | MEASURED | same; 7 runs gave 3.6–5.2 ms |
+| ~0.34 s total | MEASURED | same; 7 runs gave 267–420 ms |
+| 4.5 ms median per skill | MEASURED | same; 7 runs gave 3.5–5.5 ms |
 
 **What these numbers do not mean.** Every case was written by this project
 alongside the rules it exercises. The figures measure self-consistency, not

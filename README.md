@@ -367,7 +367,7 @@ Every decision names the clause that produced it. See
 
 ## Measured results
 
-On **SkillSniffBench**, the 58-case corpus in `src/skillsniff/bench/corpus`:
+On **SkillSniffBench**, the 65-case corpus in `src/skillsniff/bench/corpus`:
 
 | Metric | Value |
 | --- | --- |
@@ -376,7 +376,7 @@ On **SkillSniffBench**, the 58-case corpus in `src/skillsniff/bench/corpus`:
 | F1 | 1.000 |
 | False-positive rate | 0.000 |
 | False-negative rate | 0.000 |
-| Median scan time | 4.0 ms per skill |
+| Median scan time | 4.5 ms per skill |
 
 Reproduce with `python -m skillsniff benchmark` from a checkout.
 
