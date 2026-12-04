@@ -10,6 +10,6 @@ never executes them. A clean result means "no issues detected by the enabled
 checks", which is not the same as "safe".
 """
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = ["__version__"]

@@ -303,4 +303,4 @@ not reproduce them and does not claim to.
   has not been measured, and it has not been run against the live API by this
   project.
 - **Not "production ready".** The tool is tested and its integrations are
-  exercised in CI, but it has no released version and no adoption evidence.
+  exercised in CI, but it has one tagged release, no PyPI package and no adoption evidence.

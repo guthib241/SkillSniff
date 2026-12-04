@@ -38,7 +38,7 @@ is a place to check, and they catch different things.
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/guthib241/SkillSniff
-    rev: v0.2.0                 # not tagged yet: use a commit SHA until it is
+    rev: v0.3.0
     hooks:
       - id: skillsniff
 ```

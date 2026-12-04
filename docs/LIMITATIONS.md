@@ -2,7 +2,7 @@
 
 Every security tool has blind spots. A tool that documents only its strengths
 teaches false confidence, which is worse than no tool. This is the complete list
-of what SkillSniff does not do, as of version 0.2.0.
+of what SkillSniff does not do, as of version 0.3.0.
 
 ## The headline
 

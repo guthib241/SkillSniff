@@ -44,10 +44,10 @@ $ skillsniff scan ./skills/md-formatter
 That EXF001 is not a pattern match. It is a dataflow observed in the Python AST,
 from an environment read to an HTTP sink, through two intermediate variables.
 
-> **Not released yet.** There is no PyPI package and no `v0.2.0` tag, so
-> `pip install skillsniff`, `uses: …@v0.2.0` and the pre-commit `rev: v0.2.0`
-> do not resolve. Install from source (below) and pin a commit SHA until the
-> first release lands. Everything else on this page works today.
+> **Tagged on GitHub, not on PyPI.** `v0.3.0` is the first tagged release, so
+> the GitHub Action and the pre-commit hook can be pinned to it. There is no
+> PyPI package yet, so `pip install skillsniff` does not resolve: install from
+> source (below). Everything else on this page works today.
 
 ## Get it running
 
@@ -72,7 +72,7 @@ tag:
 - uses: actions/checkout@v4
   with: { fetch-depth: 0 }        # lets it diff against the base commit
 
-- uses: guthib241/SkillSniff@main    # or a commit SHA; @v0.2.0 once released
+- uses: guthib241/SkillSniff@v0.3.0  # or a commit SHA
   with:
     path: ./skills
     fail-on: high
@@ -86,7 +86,7 @@ requests. Outputs `verdict`, `findings` and `critical` for downstream steps.
 ```yaml
 repos:
   - repo: https://github.com/guthib241/SkillSniff
-    rev: main               # or a commit SHA; a tag once released
+    rev: v0.3.0             # or a commit SHA
     hooks:
       - id: skillsniff      # scans only the skills your commit touched
 ```
@@ -607,7 +607,7 @@ permissions:
 steps:
   - uses: actions/checkout@v4
     with: { fetch-depth: 0 }
-  - uses: guthib241/SkillSniff@main             # pin a tag or SHA once released
+  - uses: guthib241/SkillSniff@v0.3.0           # or a commit SHA
     with:
       path: ./skills
       fail-on: high                            # critical|high|medium|low|info
@@ -638,7 +638,7 @@ a failing gate still leaves you the full report.
 ```yaml
 repos:
   - repo: https://github.com/guthib241/SkillSniff
-    rev: v0.2.0                 # not tagged yet: use a commit SHA until it is
+    rev: v0.3.0
     hooks:
       - id: skillsniff            # only the skills this commit touched
       # - id: skillsniff-all      # the whole tree, every time
@@ -680,7 +680,7 @@ and it covers only skills on disk under the directories it is given.
 ### Plain CLI
 
 ```bash
-pip install -e .        # or `pip install skillsniff` once released
+pip install -e .        # or `pip install skillsniff` once it is on PyPI
 skillsniff scan ./skills --format sarif -o skillsniff.sarif
 skillsniff scan ./skills --fail-on high
 ```
