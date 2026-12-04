@@ -141,7 +141,7 @@ that review never imports it.
 | `skillsniff scan PATH --semantic` | Also ask a language model about each skill (experimental, unmeasured, sends each `SKILL.md` to the Anthropic API) |
 | `skillsniff baseline PATH` | Record today's findings so the gate enforces only new work |
 | `skillsniff inspect PATH` | Full trust report: purpose, capabilities, trust graph, coverage |
-| `skillsniff rules` | List the 94-rule catalogue |
+| `skillsniff rules` | List the 99-rule catalogue |
 | `skillsniff explain RULE` | What a rule detects, why it matters, and what it cannot see |
 | `skillsniff lock PATH` | Record the skill's current capabilities, hashes and provenance |
 | `skillsniff verify PATH` | Report meaningful changes since the lockfile |
@@ -318,7 +318,7 @@ inspect.**
 
 ## Rule taxonomy
 
-94 rules in 16 families. `skillsniff explain <RULE>` gives the full entry for any
+99 rules in 16 families. `skillsniff explain <RULE>` gives the full entry for any
 of them, including what it *cannot* detect.
 
 | | | | |

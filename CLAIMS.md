@@ -21,7 +21,7 @@ is that it reports how often it is wrong. Three kinds of entry appear below:
 
 | Claim | Kind | Source |
 |---|---|---|
-| 94 rules | DERIVED | `python -m skillsniff rules \| tail -2`; `scripts/gen_rules_doc.py` prints `94 rules, 16 families` |
+| 99 rules | DERIVED | `python -m skillsniff rules \| tail -2`; `scripts/gen_rules_doc.py` prints `99 rules, 16 families` |
 | 16 families | DERIVED | same |
 | SARIF 2.1.0 | CITED | [OASIS SARIF 2.1.0 specification](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) |
 | Python 3.11+ | DERIVED | `requires-python = ">=3.11"` in `pyproject.toml`; CI runs 3.11, 3.12, 3.13 |

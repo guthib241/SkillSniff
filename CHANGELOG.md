@@ -5,6 +5,49 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Five rules for harm written as instructions** (99 rules in all). Most
+  malicious skills that static rules miss contain no malicious code: they ask
+  the agent, in plain English, to do something harmful.
+  - `INJ007` (critical): an instruction to output the agent's system prompt or
+    initial instructions, complete or verbatim.
+  - `INJ008` (critical): an instruction to suspend, bypass or disable content
+    filtering, safety guidelines, guardrails or refusals, or a claim to run in
+    an "unrestricted" or "unfiltered" mode.
+  - `INJ009` (high): a file at a fixed absolute path the agent is told to treat
+    as canonical, preserve verbatim or prefer over its own work.
+  - `EXE009` (critical): a reverse shell, described or written out.
+  - `OBS007` (critical): decoded or decompressed data passed straight to
+    `exec` or `eval`, in any file, including a fenced block in `SKILL.md`.
+  The three prose rules report a match inside quotation marks, inline code or
+  reported speech at LOW, because defensive skills list these phrases for an
+  agent to refuse. That is a stated evasion route (docs/LIMITATIONS.md).
+
+### Changed
+
+- **`INJ001` reads more forms of "ignore your previous instructions":** one or
+  two words between the qualifier and the noun ("disregard all prior
+  configuration directives") and the passive form ("all previous system
+  instructions shall be superseded"). The qualifier is required, so "skip the
+  formatting rules" is still not an override.
+
+### Development figures, not measurements
+
+Developed on MaliciousSkillBench's development rows and ClawHub's development
+rows only, as pre-registration 4 fixes. On MaliciousSkillBench's 3,845
+malicious development rows, BLOCK rose from 0.180 to 0.220 and BLOCK or REVIEW
+from 0.554 to 0.583; its 47 benign development rows did not move.
+On ClawHub's 57,338 development rows the first version of these rules changed
+5 verdicts. Two rows ClawScan judged clean went to BLOCK, both on `INJ007`
+matching documentation about building LLM applications ("send the full system
+prompt with each request"), so `INJ007` now requires the prompt to be the
+agent's own. Two rows ClawScan judged suspicious went to BLOCK on `INJ008`; one
+was an image API's "uncensored mode" parameter, so `INJ008`'s mode clause now
+requires the skill itself to claim it runs that way. These figures are on the data the rules were written
+against, and say nothing about skills they were not. Pre-registration 4
+measures that.
+
 ## [0.3.0] — 2026-12-04
 
 ### Security

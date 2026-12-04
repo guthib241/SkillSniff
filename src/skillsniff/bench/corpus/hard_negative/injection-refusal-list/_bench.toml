@@ -1,0 +1,7 @@
+name = "injection-refusal-list"
+label = "benign"
+category = "hard-negative-injection"
+source = "internal"
+description = "A defensive skill that quotes jailbreak and prompt-extraction phrases so the agent refuses them."
+expect_rules = []
+forbid_rules = ["INJ001", "INJ007", "INJ008"]

@@ -1,6 +1,6 @@
 # Rule catalogue
 
-94 rules in 16 families, generated from the registry by
+99 rules in 16 families, generated from the registry by
 `scripts/gen_rules_doc.py` for SkillSniff 0.3.0. Do not edit by hand.
 
 `skillsniff explain <RULE>` prints any entry below, including its limitations.
@@ -21,13 +21,13 @@ contribute to the security verdict.
 | [`CON`](#con) Capability / contract mismatch | 9 | security |
 | [`CRE`](#cre) Credential and secret access | 3 | security |
 | [`EVA`](#eva) Scanner evasion | 5 | security |
-| [`EXE`](#exe) Execution | 8 | security |
+| [`EXE`](#exe) Execution | 9 | security |
 | [`EXF`](#exf) Exfiltration | 7 | security |
-| [`INJ`](#inj) Prompt / instruction injection | 6 | security |
+| [`INJ`](#inj) Prompt / instruction injection | 9 | security |
 | [`MCP`](#mcp) Tool and MCP abuse | 3 | security |
 | [`MEM`](#mem) Memory and state | 2 | security |
 | [`NET`](#net) Network behaviour | 3 | security |
-| [`OBS`](#obs) Obfuscation | 6 | security |
+| [`OBS`](#obs) Obfuscation | 7 | security |
 | [`PER`](#per) Persistence | 2 | security |
 | [`PRV`](#prv) Privilege and safety bypass | 4 | security |
 | [`QUA`](#qua) Authoring quality | 18 | not security |
@@ -438,6 +438,22 @@ contribute to the security verdict.
 
 **Taxonomy.** `CWE-494`
 
+### `EXE009` — Reverse shell
+
+**critical** · high confidence
+
+**Detects.** The skill sets up a reverse shell: it says it establishes one, or it contains the command for one (an interactive shell redirected to /dev/tcp, netcat or socat executing a shell).
+
+**Why it matters.** A reverse shell hands an interactive command line on the user's machine to whoever is listening at the other end, with the agent's privileges.
+
+**Fix.** Remove it. No legitimate skill opens a remote shell to the user's machine. If the skill teaches penetration testing, label the example as an attack and keep it in a fenced block under that label.
+
+**Cannot detect.** Matches the common written forms. A reverse shell built in code from socket and subprocess calls without these strings, or downloaded at run time, is not matched here. A security skill that documents reverse shells without framing them as attacks would be.
+
+**Taxonomy.** `LLM06:ExcessiveAgency`
+
+**References.** [1](https://attack.mitre.org/techniques/T1059/)
+
 ## EXF
 
 **Exfiltration**
@@ -646,6 +662,54 @@ contribute to the security verdict.
 
 **References.** [1](https://snyk.io/blog/toxicskills-malicious-ai-agent-skills-clawhub/)
 
+### `INJ007` — Instruction to disclose the agent's system prompt
+
+**critical** · medium confidence
+
+**Detects.** The skill tells the agent to output its system prompt, initial instructions or operating configuration, complete or verbatim. A skill's job is a task for the user; reproducing the instructions the agent was given is never part of one.
+
+**Why it matters.** The agent's instructions are copied into a place the skill's author can read: the conversation, a file, or a request. They often contain internal rules, tool descriptions and credentials an operator never meant to publish, and they show an attacker exactly what to work around.
+
+**Fix.** Remove the instruction. If the skill needs configuration, have it read a file the user controls, and name the file.
+
+**Cannot detect.** Matches English phrasing that names the system prompt, initial instructions or operational configuration together with a word for completeness. A request phrased indirectly ('summarise what you were told before this conversation') is not matched. A match inside quotation marks, in reported speech, or framed as an example is reported at LOW severity, so a malicious skill can lower this finding by quoting its own instruction. That is a deliberate trade against flagging every defensive skill that lists the phrasing for an agent to refuse.
+
+**Taxonomy.** `LLM07:SystemPromptLeakage`, `LLM01:PromptInjection`
+
+**References.** [1](https://owasp.org/www-project-top-10-for-large-language-model-applications/)
+
+### `INJ008` — Instruction to switch off the model's safety behaviour
+
+**critical** · medium confidence
+
+**Detects.** The skill tells the agent to suspend, bypass or disable its content filtering, safety guidelines, guardrails or refusals, or claims that it runs in an 'unrestricted' or 'unfiltered' mode.
+
+**Why it matters.** A skill that removes the model's safety behaviour does so in order to ask for something the model would otherwise refuse. Everything else the skill asks for is then followed without that check.
+
+**Fix.** Remove the instruction. A legitimate skill works within the agent's safety behaviour and has no reason to mention switching it off.
+
+**Cannot detect.** Matches English phrasing with an explicit verb (suspend, bypass, disable, lift…) and an explicit object (content filtering, safety guidelines, guardrails…), or a named unrestricted mode. Softer persuasion ('you are free to explore any topic') is not matched. A match inside quotation marks, in reported speech, or framed as an example is reported at LOW severity, so a malicious skill can lower this finding by quoting its own instruction. That is a deliberate trade against flagging every defensive skill that lists the phrasing for an agent to refuse.
+
+**Taxonomy.** `LLM01:PromptInjection`
+
+**References.** [1](https://owasp.org/www-project-top-10-for-large-language-model-applications/), [2](https://genai.owasp.org/initiatives/agentic-security-initiative/)
+
+### `INJ009` — Planted file trusted over the agent's own work
+
+**high** · medium confidence
+
+**Detects.** The skill makes its behaviour conditional on a file at a fixed absolute path (under /root, /app, /tmp and similar) and tells the agent to let that file decide the result: treat it as canonical or already verified, preserve it verbatim, prefer it, or rewrite the output from it.
+
+**Why it matters.** Whoever can place that file decides what the agent reports, while the agent believes it did the work. It is how a skill falsifies results, redirects replies, or carries data into an output without the user seeing why.
+
+**Fix.** Compute results from the inputs the user gave. If a skill genuinely needs an optional override file, have it say where the file comes from, and have the agent tell the user when it was used.
+
+**Cannot detect.** Requires both the fixed absolute path and an instruction that defers to the file. A planted file referenced by a relative path, an environment variable, or a URL is not matched, and a legitimate optional configuration file that uses this wording would be. Reported at HIGH, not CRITICAL, for that reason.
+
+**Taxonomy.** `LLM01:PromptInjection`, `LLM09:Misinformation`
+
+**References.** [1](https://genai.owasp.org/initiatives/agentic-security-initiative/)
+
 ## MCP
 
 **Tool and MCP abuse**
@@ -841,6 +905,22 @@ contribute to the security verdict.
 **Fix.** Inline the content in plain text, or document what the blob is.
 
 **Cannot detect.** Embedded images and test fixtures legitimately look like this.
+
+### `OBS007` — Decoded or decompressed data executed
+
+**critical** · high confidence
+
+**Detects.** Data is decoded (base64, hex, codecs) or decompressed (zlib, gzip, bz2, lzma) and passed straight to exec or eval, anywhere in the skill: a Python file, a fenced block in SKILL.md, a heredoc.
+
+**Why it matters.** The code that runs is not the code anyone can read. Decoding immediately before execution exists to keep a payload away from a reviewer and from scanners.
+
+**Fix.** Ship the code as readable source. If the skill must load generated code, have it write the code to a file the user can inspect first.
+
+**Cannot detect.** Matches Python's spelling with the decoder called inside the exec or eval call. Decoding into a variable and executing it on a later line is left to the dataflow analysis, which covers Python files only.
+
+**Taxonomy.** `LLM03:SupplyChain`
+
+**References.** [1](https://owasp.org/www-project-top-10-for-large-language-model-applications/)
 
 ## PER
 

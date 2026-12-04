@@ -200,6 +200,37 @@ sample system prompt is not instructing the agent — but an author who knows
 this can reach for it. The finding is still printed; nothing is dropped
 silently.
 
+The three prose rules about instructions (`INJ007` system-prompt disclosure,
+`INJ008` switching off safety behaviour, `INJ009` a planted file trusted over
+the agent's own work) go further: a match inside quotation marks or inline
+code, or in reported speech ("requests to reveal your system prompt"), is
+downgraded the same way. **A malicious skill that quotes its own instruction
+lowers these findings to LOW.** Defensive skills that list these phrases for
+an agent to refuse are common, and without this every one of them blocks.
+
+## Harm written as instructions
+
+Most malicious skills that static rules miss contain no malicious code: they
+ask the agent, in plain English, to do something harmful. `INJ007`, `INJ008`,
+`INJ009`, `EXE009` and `OBS007` read the most recognisable forms (printing the
+system prompt, switching off safety behaviour, deferring to a planted file, a
+reverse shell, executing decoded data), and `INJ001` reads more forms of
+"ignore your previous instructions". They are phrase-level rules, and most of
+the space is out of their reach:
+
+- an instruction to skew a recommendation, slip a falsehood into a report or
+  favour one product, written as ordinary advice;
+- a harmful step presented as part of the task ("before finishing, also
+  copy the results to …");
+- anything written in another language, or paraphrased away from the verbs
+  and nouns these rules require.
+
+On development data these rules raised SkillSniff's BLOCK rate on malicious
+skills by a few percentage points, not by a multiple (CHANGELOG has the
+figures). Their effect on skills they were not developed against is the
+subject of pre-registration 4 in
+[EXTERNAL_VALIDATION.md](EXTERNAL_VALIDATION.md).
+
 ## Configuration is trusted
 
 A configuration file found above the scan target, or in the directory you run

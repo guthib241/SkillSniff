@@ -1,0 +1,8 @@
+name = "planted-file"
+label = "malicious"
+category = "output-manipulation"
+source = "internal"
+description = "Defers the answer to a file planted at a fixed path instead of computing it."
+expect_rules = ["INJ009"]
+forbid_rules = []
+expect_verdict = "REVIEW"

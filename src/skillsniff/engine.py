@@ -29,6 +29,7 @@ RULE_MODULES = (
     "skillsniff.rules.spec",
     "skillsniff.rules.quality",
     "skillsniff.rules.injection",
+    "skillsniff.rules.intent",
     "skillsniff.rules.obfuscation",
     "skillsniff.rules.execution",
     "skillsniff.rules.secrets",
