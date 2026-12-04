@@ -1,7 +1,7 @@
 # Rule catalogue
 
 94 rules in 16 families, generated from the registry by
-`scripts/gen_rules_doc.py` for SkillSniff 0.2.0. Do not edit by hand.
+`scripts/gen_rules_doc.py` for SkillSniff 0.3.0. Do not edit by hand.
 
 `skillsniff explain <RULE>` prints any entry below, including its limitations.
 

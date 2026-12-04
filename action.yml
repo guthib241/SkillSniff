@@ -50,9 +50,9 @@ inputs:
     default: "true"
   version:
     description: >-
-      SkillSniff version to install from PyPI. Until the first release exists
-      there is no published package, so the default installs from this
-      repository instead; set an explicit version once one is published.
+      SkillSniff version to install from PyPI. There is no PyPI package yet,
+      so the default installs from this repository at the ref the action was
+      used at; set an explicit version once one is published.
     required: false
     default: ""
   python-version:

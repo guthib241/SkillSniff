@@ -5,6 +5,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-04
+
 ### Security
 
 - **A scanned skill could configure its own scan.** Configuration discovery
