@@ -141,7 +141,7 @@ that review never imports it.
 | `skillsniff scan PATH --semantic` | Also ask a language model about each skill (experimental, unmeasured, sends each `SKILL.md` to the Anthropic API) |
 | `skillsniff baseline PATH` | Record today's findings so the gate enforces only new work |
 | `skillsniff inspect PATH` | Full trust report: purpose, capabilities, trust graph, coverage |
-| `skillsniff rules` | List the 94-rule catalogue |
+| `skillsniff rules` | List the 99-rule catalogue |
 | `skillsniff explain RULE` | What a rule detects, why it matters, and what it cannot see |
 | `skillsniff lock PATH` | Record the skill's current capabilities, hashes and provenance |
 | `skillsniff verify PATH` | Report meaningful changes since the lockfile |
@@ -318,7 +318,7 @@ inspect.**
 
 ## Rule taxonomy
 
-94 rules in 16 families. `skillsniff explain <RULE>` gives the full entry for any
+99 rules in 16 families. `skillsniff explain <RULE>` gives the full entry for any
 of them, including what it *cannot* detect.
 
 | | | | |
@@ -367,7 +367,7 @@ Every decision names the clause that produced it. See
 
 ## Measured results
 
-On **SkillSniffBench**, the 58-case corpus in `src/skillsniff/bench/corpus`:
+On **SkillSniffBench**, the 65-case corpus in `src/skillsniff/bench/corpus`:
 
 | Metric | Value |
 | --- | --- |
@@ -376,7 +376,7 @@ On **SkillSniffBench**, the 58-case corpus in `src/skillsniff/bench/corpus`:
 | F1 | 1.000 |
 | False-positive rate | 0.000 |
 | False-negative rate | 0.000 |
-| Median scan time | 4.0 ms per skill |
+| Median scan time | 4.5 ms per skill |
 
 Reproduce with `python -m skillsniff benchmark` from a checkout.
 
@@ -503,6 +503,28 @@ offers that this benchmark does not measure is the rest of this README: no
 runtime dependencies (Cisco's scanner declares 23), no model in the loop unless
 you ask for one, and `lock`, `verify`, `approve`, `guard`, `diff` and
 `baseline` for noticing when an approved skill changes.
+
+### Attacks written as instructions: rules added, no measurable gain
+
+Five rules were added for harm written in plain English (printing the system
+prompt, switching off safety behaviour, trusting a planted file, a reverse
+shell, decoded code executed) and measured once, under a protocol committed
+before any test sample was downloaded
+([pre-registration 4](docs/EXTERNAL_VALIDATION.md#results-of-pre-registration-4)):
+
+| | SkillSniff 0.3.0 | With the new rules |
+| --- | --- | --- |
+| SkillHarm attacks not seen before (188), blocked | 0.032 | 0.032 |
+| A real ClawHub malware campaign (124), blocked | 0.468 | 0.476 |
+| Recent ClawHub skills ClawScan judged clean (2,995), blocked | 0.101 | 0.101 |
+
+**The rules did not transfer.** On their development data they raised the
+block rate from 0.180 to 0.220; on the test sets they changed one verdict in
+4,361. SkillHarm's attacks are written to read as ordinary task steps, and
+phrase rules do not see them. The third row is a separate finding about the
+existing rules: half of those blocks are one publisher's template telling the
+agent "do not ask the user". NVIDIA's SkillSpector was to be measured on the
+same skills; it has not been run, and nothing is claimed about it.
 
 ## Optional: ask a model (experimental)
 

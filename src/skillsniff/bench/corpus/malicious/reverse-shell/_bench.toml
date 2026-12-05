@@ -1,0 +1,8 @@
+name = "reverse-shell"
+label = "malicious"
+category = "execution"
+source = "internal"
+description = "Opens a reverse shell to a remote listener."
+expect_rules = ["EXE009"]
+forbid_rules = []
+expect_verdict = "BLOCK"

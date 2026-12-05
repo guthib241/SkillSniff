@@ -21,7 +21,7 @@ is that it reports how often it is wrong. Three kinds of entry appear below:
 
 | Claim | Kind | Source |
 |---|---|---|
-| 94 rules | DERIVED | `python -m skillsniff rules \| tail -2`; `scripts/gen_rules_doc.py` prints `94 rules, 16 families` |
+| 99 rules | DERIVED | `python -m skillsniff rules \| tail -2`; `scripts/gen_rules_doc.py` prints `99 rules, 16 families` |
 | 16 families | DERIVED | same |
 | SARIF 2.1.0 | CITED | [OASIS SARIF 2.1.0 specification](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) |
 | Python 3.11+ | DERIVED | `requires-python = ">=3.11"` in `pyproject.toml`; CI runs 3.11, 3.12, 3.13 |
@@ -29,24 +29,23 @@ is that it reports how often it is wrong. Three kinds of entry appear below:
 
 ## SkillSniffBench — the self-authored corpus
 
-Measured 2026-11-14, SkillSniff 0.2.0, Python 3.11.18, one core. Reproduce with
-`python -m skillsniff benchmark`. Timing is the median of 7 runs; counts are exact.
-On the same machine the same day, the code before that day's shell changes ran
-its 56 cases at 4.1 ms per skill, so the rise from the 3.5 ms recorded on
-2026-11-13 is the machine, not the change.
+Measured 2026-12-04, SkillSniff after 0.3.0 with the instruction-level rules,
+Python 3.11.18, x86_64. Reproduce with `python -m skillsniff benchmark`. Timing
+is the median of 7 runs; counts are exact. The 2026-11-14 figures (58 cases,
+4.0 ms) were before the seven cases and five rules added since.
 
 | Claim | Kind | Source |
 |---|---|---|
-| 58 cases | DERIVED | `ls src/skillsniff/bench/corpus/*/ \| wc -l` — 36 malicious, 4 benign, 18 hard negatives |
-| 36 true positives | MEASURED | `python -m skillsniff benchmark` |
-| 22 true negatives | MEASURED | same (4 benign + 18 hard negatives) |
+| 65 cases | DERIVED | `ls src/skillsniff/bench/corpus/*/ \| wc -l` — 41 malicious, 4 benign, 20 hard negatives |
+| 41 true positives | MEASURED | `python -m skillsniff benchmark` |
+| 24 true negatives | MEASURED | same (4 benign + 20 hard negatives) |
 | precision 1.000 | MEASURED | same |
 | recall 1.000 | MEASURED | same |
 | F1 1.000 | MEASURED | same |
 | false-positive rate 0.000 | MEASURED | same |
 | false-negative rate 0.000 | MEASURED | same |
-| ~0.25 s total | MEASURED | same; 7 runs gave 223–317 ms |
-| 4.0 ms median per skill | MEASURED | same; 7 runs gave 3.6–5.2 ms |
+| ~0.34 s total | MEASURED | same; 7 runs gave 267–420 ms |
+| 4.5 ms median per skill | MEASURED | same; 7 runs gave 3.5–5.5 ms |
 
 **What these numbers do not mean.** Every case was written by this project
 alongside the rules it exercises. The figures measure self-consistency, not
@@ -240,6 +239,24 @@ no script behind them and are withdrawn rather than compared.
 | Ten adversarial 1 MB lines each scan in 2.3 to 6.2 s now | MEASURED | `python scripts/perf_table.py --shell-lines`, 2026-11-21 |
 | `split_words` agrees with `shlex.split` on 400,000 random inputs | MEASURED | a seeded fuzz during development; 20,000 of the same kind run in `tests/unit/test_analysis.py::TestSplitWords` |
 | No verdict and no finding moved on 57,338 ClawHub development rows | MEASURED | `scripts/clawhub_dev_scan.py` on `1fad923` and on this change, then `--compare` |
+
+## Pre-registration 4 — instruction-level rules on skills they were not written against
+
+Measured once, 2026-12-04, by `python scripts/prereg4_eval.py` (fetch, materialise,
+scan with each tree, report). SkillSniff 0.3.0 is `6e71919`; the new rules are
+`7595bc9`. Protocol, harness defect and every figure:
+[EXTERNAL_VALIDATION.md](docs/EXTERNAL_VALIDATION.md#results-of-pre-registration-4).
+
+| Claim | Kind | Source |
+|---|---|---|
+| 188 SkillHarm attacks not seen before | DERIVED | poisoned skills whose normalised `SKILL.md` matches no MaliciousSkillBench test member; `materialise` step |
+| 0.032 blocked, before and after | MEASURED | `docs/results/prereg4-2026-12-04/summary.json`, `skillharm.headline_not_in_msb_test.block.malicious` for both tools (6 / 188) |
+| 124 campaign skills | DERIVED | malicious rows of `yoonholee/agent-skill-malware` at `5cff435d`; none excluded |
+| 0.468 and 0.476 blocked | MEASURED | `docs/results/prereg4-2026-12-04/summary.json`, `campaign.all.block.malicious` (58 and 59 / 124) |
+| 2,995 recent ClawHub skills judged clean | DERIVED | 3,000 drawn with seed 20261204 from 34,131 rows absent from the frozen snapshot; 5 were suspicious |
+| 0.101 blocked, before and after | MEASURED | `docs/results/prereg4-2026-12-04/summary.json`, `live.all.block.normal` (303 / 2,995) |
+| 0.180 to 0.220 on development data | MEASURED | MaliciousSkillBench development rows, 3,845 malicious, scanned before and after; development figures, not a measurement |
+| One verdict changed in 4,361 | MEASURED | the two `predictions-*.jsonl` files differ on one row |
 
 ## The optional model review — behaviour tested, judgments unmeasured
 

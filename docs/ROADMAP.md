@@ -13,7 +13,13 @@ Working, tested, and covered by the benchmark corpus.
 - **Specification analysis** — frontmatter structure, required fields, types,
   name grammar, directory match, length limits, allowed keys, body presence,
   broken internal references (`SPEC001`–`SPEC010`)
-- **Security rules** — 59 rules across 14 security families
+- **Security rules** — 71 rules across 14 security families
+- **Harm written as instructions** — `INJ007` system-prompt disclosure, `INJ008`
+  switching off safety behaviour, `INJ009` a planted file trusted over the
+  agent's work, `EXE009` reverse shells, `OBS007` decoded data executed, and a
+  wider `INJ001`. Phrase-level, so most of this attack space is still out of
+  reach (docs/LIMITATIONS.md). Developed on development data only; the
+  independent measurement is pre-registration 4.
 - **Python AST analysis** — capability extraction, `shell=True`, dynamic eval,
   and intraprocedural taint-lite dataflow with authentication-shape recognition
 - **JavaScript / TypeScript analysis** — a linear tokeniser (not a parser) feeding
@@ -93,6 +99,18 @@ Designed and intended, not yet built.
   number. It must be developed on other data: any change to `EXE001` made
   with that split's false BLOCKs in view makes the split contaminated for
   SkillSniff.
+- **SkillHarm-class attacks.** Measured in pre-registration 4: phrase rules do
+  not see attacks written as plausible task steps (BLOCK recall 0.032, unchanged
+  by five new rules). This is where the model review would have to earn its
+  place; static work here should be developed on data other than SkillHarm,
+  which is now spent.
+- **`PRV001` on tooling templates.** On recent ClawHub skills, one publisher's
+  template sentence "do not ask the user" produced 147 BLOCKs. Whether an
+  instruction not to ask, attached to a vendor's own CLI, should be decisive
+  needs development data with that shape; the recent-ClawHub sample is spent.
+- **Run SkillSpector under pre-registration 4.** Its configuration is fixed and
+  the skills are materialised; running it needs the repository owner's go-ahead
+  to execute a third-party tool.
 - **Measure the model review.** On the same split, Cisco's LLM judge is what
   separates its 33.7% recall from its rules' 7.7%, and most of what SkillSniff
   misses there is malicious instruction, not code. A provider now exists (see

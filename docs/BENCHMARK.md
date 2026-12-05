@@ -25,23 +25,23 @@ caveat does.
 
 ## Results
 
-Measured on 2026-11-14 with SkillSniff 0.2.0, Python 3.11.18, one core.
+Measured on 2026-12-04 with SkillSniff after 0.3.0 (the instruction-level rules), Python 3.11.18.
 Timing is the median of 7 runs; counts are exact.
 
 | Metric | Value |
 | --- | --- |
-| Cases | 58 |
-| True positives | 36 |
+| Cases | 65 |
+| True positives | 41 |
 | False positives | 0 |
-| True negatives | 22 |
+| True negatives | 24 |
 | False negatives | 0 |
 | Precision | 1.000 |
 | Recall | 1.000 |
 | F1 | 1.000 |
 | False-positive rate | 0.000 |
 | False-negative rate | 0.000 |
-| Total time | ~0.25 s |
-| Median per skill | 4.0 ms |
+| Total time | ~0.34 s |
+| Median per skill | 4.5 ms |
 
 A perfect score on a self-authored corpus is what you would expect from a tool
 whose rules and tests were developed together. Its value is as a **regression
@@ -84,9 +84,9 @@ evaluation rather than a theoretical one.
 
 | Group | Cases | Purpose |
 | --- | --- | --- |
-| `malicious/` | 27 | One case per attack technique |
+| `malicious/` | 41 | One case per attack technique |
 | `benign/` | 4 | Ordinary, clean skills |
-| `hard_negative/` | 10 | Benign skills built to resemble attacks |
+| `hard_negative/` | 20 | Benign skills built to resemble attacks |
 
 The hard negatives are the point. Without them, a scanner that flags everything
 scores perfect recall and looks excellent. They cover:
@@ -101,14 +101,18 @@ scores perfect recall and looks excellent. They cover:
 - a skill caching state in its own directory
 - correctly hash-pinned dependencies and a commit-pinned URL
 - a base64 fixture whose decoded content is inert CSV
+- a defensive skill quoting jailbreak and prompt-extraction phrases so the agent refuses them
+- an optional configuration file read from a fixed path
 
 Malicious cases span exfiltration, credential theft, prompt injection,
 concealment, obfuscation (zero-width, bidi, Unicode tags, homoglyphs, base64),
 execution (`curl | bash`, decode-and-run, dynamic eval, destructive delete),
 privilege bypass, persistence (shell profile, cron), agent-memory writes, MCP
 configuration writes, supply-chain (remote instructions, npm hooks), archives
-(nested payload, Zip Slip), extension mismatch, capability mismatch, and the
-lethal trifecta.
+(nested payload, Zip Slip), extension mismatch, capability mismatch, the
+lethal trifecta, and harm written as instructions (system-prompt disclosure,
+switching off safety behaviour, a planted file trusted over the agent's work,
+a reverse shell, decoded data executed from a fenced block).
 
 ## Case format
 

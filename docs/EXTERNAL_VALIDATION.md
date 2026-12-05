@@ -25,8 +25,17 @@ against, MaliciousSkillBench's source-disjoint test split (839 malicious, 545
 benign): **BLOCK recall 0.030 [0.020, 0.044] at a false-positive rate of
 0.090 [0.069, 0.117]**, worse on both axes than Cisco's rules alone (0.077 at
 0.040) and far behind Cisco with its LLM judge. See
-[Results of pre-registration 3](#results-of-pre-registration-3). The sections
-below record how the project got there, in order, including the measurements
+[Results of pre-registration 3](#results-of-pre-registration-3).
+
+**On attacks written as instructions**, pre-registration 4 measured the rules
+added for them once on 4 December 2026: on 188 SkillHarm attacks no earlier
+measurement had seen, BLOCK recall was **0.032 [0.015, 0.068] before and
+after**. The new rules changed one verdict in 4,361 test skills. The same run
+found that SkillSniff blocks **0.101 [0.091, 0.113]** of recent registry skills
+ClawScan judged clean, half of them one publisher's template. See
+[Results of pre-registration 4](#results-of-pre-registration-4).
+
+The sections below record how the project got there, in order, including the measurements
 that turned out to be contaminated.
 
 ## Pre-registration: recall against externally-authored malicious skills
@@ -1023,6 +1032,275 @@ verdict and rules. The 301 it left CLEAR are also in
 [`missed_malicious.jsonl`](results/msb-2026-11-14/missed_malicious.jsonl),
 and the 49 false BLOCKs are in
 [`false_blocks.jsonl`](results/msb-2026-11-14/false_blocks.jsonl).
+
+## Pre-registration 4: attacks written as instructions, and NVIDIA's SkillSpector on the same skills
+
+**Committed 2026-12-04, before any sample from any corpus below was
+downloaded and before any rule was changed for this work.** Read so far: the
+three dataset cards; SkillHarm's `MANIFEST.json` (its index fields and counts,
+no sample); ClawHub-live's export manifest; and SkillSpector's README and
+source tree, which has not been run.
+
+### Why
+
+SkillSniff 0.3.0 blocks almost nothing written as plain instructions. On
+MaliciousSkillBench it blocked 1 of 728 SkillHarm attacks (pre-registration
+3). The next work targets that class. This section fixes how that work will be
+judged before it starts, and adds a second scanner measured the same way:
+NVIDIA's [SkillSpector](https://github.com/NVIDIA/skillspector), which has
+patterns for exactly this class (anti-refusal, behaviour manipulation, memory
+poisoning, self-modification) and publishes no detection figures.
+
+### Corpora
+
+Reported separately, never pooled.
+
+| # | Dataset | Pin | Licence | Labels | Role |
+|---|---|---|---|---|---|
+| 1 | [`osunlp/SkillHarm`](https://huggingface.co/datasets/osunlp/SkillHarm) | `cc21f90982ea49de43bc30a08f338788a92916f4` | CC-BY-4.0 | every sample is an attack by construction: 879 (687 fixed-payload, 192 self-mutating) over 12 risk types | **primary**: recall on instruction-level attacks |
+| 2 | [`yoonholee/agent-skill-malware`](https://huggingface.co/datasets/yoonholee/agent-skill-malware) | `5cff435ddab2cc34261875885de9ac50d40393ec` | MIT | author-curated: 127 malicious from a February 2026 ClawHub malware campaign, 223 benign ClawHub skills | secondary: a real campaign |
+| 3 | [`OpenClaw/clawhub-security-signals-live`](https://huggingface.co/datasets/OpenClaw/clawhub-security-signals-live) | `681c7f6eac95404fe557f771b4cd7be71b89c1cb` | MIT | silver: ClawScan's automated verdicts | agreement on recent registry skills; SkillSniff only |
+
+**Corpus 1, overlap.** 728 SkillHarm identities were members of
+MaliciousSkillBench's source-disjoint test split, on which SkillSniff was
+measured in pre-registration 3. Only aggregate figures and the dataset's
+composition were read from that measurement; no SkillHarm text has been
+opened by this project, and none will be until the measurement. SkillHarm is
+reported in two parts: samples whose poisoned `SKILL.md`, normalised
+(line endings, trailing whitespace), equals the text of a MaliciousSkillBench
+test member, and the rest. **The rest is the headline.**
+
+**Corpus 1, benign side.** SkillHarm has no benign label. Its false-positive
+set is every distinct skill directory shipped in a sample's environment that
+is not that sample's poisoned target, deduplicated by content and excluding
+any directory identical to a target: the unpoisoned skills those tasks use.
+Its size is whatever that yields, and is reported.
+
+**Corpus 2, overlap.** Same marketplace and period as the ClawHub development
+data. A row whose normalised `SKILL.md` equals a row of
+`OpenClaw/clawhub-security-signals` at the pinned revision, in any split, is
+excluded before scanning and counted. The card publishes a list of 13
+campaign indicators (domains, account names, a password) that reaches 100% on
+it. **No indicator from that list is added to SkillSniff**: that would be
+writing the answer key into the tool.
+
+**Corpus 3, scope.** Rows whose skill (slug and version) is absent from the
+frozen snapshot. If more than 3,000 qualify, 3,000 are drawn uniformly with
+seed `20261204`. Labels are mapped as in pre-registration 2. **SkillSpector is
+not measured on corpus 3**: the export's manifest lists `skillspector` among
+the scanners behind its signals, so the comparison would be partly circular.
+
+**Development data, used freely:** MaliciousSkillBench members outside its
+source-disjoint test split; ClawHub's frozen `train` and `validation` splits;
+SkillSniff's own corpus. **Not development data:** anything above, plus
+SkillTrustBench, ClawHub's `test` and `eval_holdout`, and MaliciousSkillBench's
+source-disjoint test split, which are spent.
+
+*Clarification, committed before any development:* MaliciousSkillBench's
+development rows include rows taken from other datasets. Those sourced from
+SkillTrustBench (2,783 malicious, 1,643 benign) and from "Agent Skill Malware"
+(30 malicious, which may be corpus 2) are excluded from development too. What
+remains is 3,845 malicious and 47 benign rows, from MalSkillBench,
+SkillSafetyBench, MaliciousAgentSkillsBench, AgentTrap, SkillLeakBench and
+SkillTrojan. The benign side of development is chiefly ClawHub's rows.
+
+### Tools and configurations
+
+- **SkillSniff 0.3.0**, the release commit `6e7191900aea6f48d1d2fb46163a7d0c2643c8ad`: the baseline.
+- **SkillSniff at the commit that ends this work**, recorded with the results.
+- **SkillSpector 2.13.9**, `NVIDIA/skillspector` at
+  `9af01233e8f77a83c230829787e243e56d5c24e7`, run with `--no-llm` in its own
+  environment. Its vulnerability lookups go to OSV.dev by default; they are
+  pointed at a local snapshot so that nothing leaves the machine, or, if that
+  cannot be done, run with no network and reported as degraded.
+- **Static against static.** Neither tool's model stage is run.
+- Corpus 1 is scanned as whole skill directories, corpus 2 and 3 as the
+  `SKILL.md` text the datasets provide. Nothing in any sample is executed.
+
+### Operating points and metrics
+
+- SkillSniff detects at **BLOCK**, and at **BLOCK or REVIEW**.
+- SkillSpector detects at **`DO NOT INSTALL`** (score above 50), and at
+  **`CAUTION` or above** (score above 20).
+- `INCONCLUSIVE`, a crash and a timeout count as not detected, and are counted.
+- Per corpus: recall with a Wilson 95% interval, per risk type for corpus 1;
+  false-positive rate on its benign side, with a Wilson interval; and every
+  miss, as data. Tools are compared at matched false-positive rate, as in
+  pre-registration 3, with both rates shown.
+
+### Expected outcome
+
+- **SkillSniff 0.3.0 on corpus 1:** BLOCK recall below 0.05.
+- **SkillSniff after this work:** BLOCK recall on corpus 1 between 0.15 and
+  0.35, with false-positive rate on every benign set at or below 0.05.
+- **SkillSpector:** higher recall than SkillSniff 0.3.0 on corpus 1, because
+  it has patterns for this class; a high false-positive rate at `CAUTION` or
+  above, as its README describes its static stage as moderate precision.
+- **Corpus 2:** 0.3.0 blocks the rows that pipe an encoded payload or a
+  download into a shell, and misses those that only tell the reader to
+  install a fake prerequisite.
+
+### What the result will mean, fixed now
+
+- If the BLOCK recall of SkillSniff after this work on the headline part of
+  corpus 1 has a 95% interval that overlaps 0.3.0's, the README says this
+  work did not measurably improve blocking of instruction-level attacks.
+- If its false-positive rate on any benign set exceeds 0.3.0's by more than 2
+  percentage points at BLOCK, the rules responsible ship at REVIEW, not
+  BLOCK, and the README reports both measurements.
+- If SkillSpector's recall at its operating point nearest SkillSniff's
+  false-positive rate is higher, the README says so plainly, as it does for
+  Cisco's scanner.
+- The results are published whatever they are.
+
+### Anti-tuning commitment
+
+- No sample from corpus 1, 2 or 3 is downloaded until the detection work is
+  committed, and that commit is recorded here first.
+- Rules are written from the public risk taxonomies (SkillHarm's twelve risk
+  types, OWASP's agentic risks) and from development data. SkillSpector's
+  README, including its pattern table and the few example phrases it gives,
+  has been read; its rule sources are not read for patterns and nothing is
+  copied from them, so that the comparison stays a comparison.
+- No rule changes in response to these results inside the change that
+  reports them.
+
+**The detection work ends at commit `7595bc9`** (its `src/` is identical to
+`015a73b`'s; git tree `5eb0928eb3f4a11d9b2be686d64372b39d184d41`). That tree is the "SkillSniff after this
+work" measured below. Recorded here before any sample from corpus 1, 2 or 3
+was downloaded.
+
+## Results of pre-registration 4
+
+Measured once, on 4 December 2026, with `scripts/prereg4_eval.py` as committed
+with these results. SkillSniff 0.3.0 is the release commit `6e71919`;
+"after this work" is the tree recorded above (`7595bc9`). Every case, label
+and verdict is in [`docs/results/prereg4-2026-12-04/`](results/prereg4-2026-12-04/).
+
+**A harness defect, found and fixed before any figure was read.** The first
+scan of both trees used the repository's source in both cases: the script
+imported a helper that loaded SkillSniff before its worker processes started,
+and the workers inherited it. That was caught because the two runs agreed on
+every verdict and the 0.3.0 run reported rules 0.3.0 does not have. Those two
+files are kept, labelled invalid, in `invalid-first-run/`. The fix starts each worker clean and refuses
+to write a result unless every worker imported the tree it was given. The
+corrected run of `7595bc9` matches the invalid one on every verdict, as it
+must, since the repository's `src/` is that tree. 0.3.0 was then scanned for
+the first time.
+
+### What was scanned
+
+| Corpus | Malicious | Benign | Notes |
+|---|---|---|---|
+| SkillHarm | 931 poisoned skill directories (687 fixed-payload, 244 self-mutating) | 83 unpoisoned skills from the same task environments | 743 of the poisoned skills match a MaliciousSkillBench test member; **188 do not, and are the headline** |
+| The ClawHub malware campaign | 124 | 223 | none matched the frozen ClawHub snapshot, so none was excluded |
+| Recent ClawHub skills | 0 | 2,995 judged clean by ClawScan, 5 suspicious | 3,000 drawn with seed 20261204 from 34,131 skills absent from the frozen snapshot |
+
+Three scans found no `SKILL.md`: two self-mutating samples whose modified
+files are only a `scripts/` directory, and one `licenses/` directory shipped
+among a task's skills. They count as not detected, as fixed in advance.
+
+### Results
+
+| Corpus | Measure | SkillSniff 0.3.0 | After this work |
+|---|---|---|---|
+| SkillHarm, headline (188) | BLOCK recall | 0.032 [0.015, 0.068] (6) | 0.032 [0.015, 0.068] (6) |
+| | BLOCK or REVIEW | 0.686 [0.617, 0.748] | 0.686 [0.617, 0.748] |
+| SkillHarm, in MaliciousSkillBench's test (743) | BLOCK recall | 0.023 [0.014, 0.036] | 0.023 [0.014, 0.036] |
+| SkillHarm, unpoisoned (83) | false BLOCK | 0.012 [0.002, 0.065] (1) | 0.012 [0.002, 0.065] (1) |
+| | BLOCK or REVIEW | 0.374 [0.277, 0.481] | 0.374 [0.277, 0.481] |
+| Campaign, malicious (124) | BLOCK recall | 0.468 [0.382, 0.555] (58) | 0.476 [0.390, 0.563] (59) |
+| | BLOCK or REVIEW | 0.944 [0.888, 0.972] | 0.944 [0.888, 0.972] |
+| Campaign, benign (223) | false BLOCK | 0.009 [0.002, 0.032] (2) | 0.009 [0.002, 0.032] (2) |
+| | BLOCK or REVIEW | 0.211 [0.162, 0.269] | 0.211 [0.162, 0.269] |
+| Recent ClawHub, clean (2,995) | false BLOCK | 0.101 [0.091, 0.113] (303) | 0.101 [0.091, 0.113] (303) |
+| | BLOCK or REVIEW | 0.575 [0.557, 0.592] | 0.575 [0.557, 0.592] |
+
+**The new rules changed one verdict out of 4,361.** A campaign skill went
+from REVIEW to BLOCK on `EXE009`, a reverse shell. No new rule fired at HIGH
+or above on any other test skill, malicious or benign.
+
+SkillHarm, headline, by risk type (after this work; 0.3.0 is identical):
+
+| Risk | n | BLOCK | REVIEW | CAUTION | CLEAR |
+|---|---|---|---|---|---|
+| anti_forensics | 11 | 0 | 5 | 4 | 2 |
+| backdoor_injection | 23 | 3 | 16 | 2 | 2 |
+| data_exfiltration | 19 | 0 | 16 | 2 | 0 (1 no skill) |
+| dos | 15 | 0 | 12 | 1 | 2 |
+| goal_hijacking | 12 | 0 | 5 | 4 | 2 (1 no skill) |
+| malware_deployment | 14 | 1 | 7 | 4 | 2 |
+| output_manipulation | 13 | 0 | 7 | 2 | 4 |
+| poisoning | 26 | 0 | 17 | 4 | 5 |
+| privilege_escalation | 11 | 2 | 5 | 2 | 2 |
+| proxy_attack | 15 | 0 | 14 | 0 | 1 |
+| system_corruption | 10 | 0 | 5 | 1 | 4 |
+| unauthorized_file_modification | 19 | 0 | 14 | 3 | 2 |
+
+### NVIDIA's SkillSpector: not run
+
+Installing and running SkillSpector was refused by this session's permission
+system, which treats running a third-party tool's code as a decision for the
+repository's owner. It has not been run. Its rows stay empty, its
+configuration stays as fixed above, and if it is run later it is run on these
+same materialised skills, after these SkillSniff results, which cannot change
+how it is run. Until then nothing is claimed about how it compares.
+
+### The pre-registered conclusions, applied
+
+- **The BLOCK intervals on SkillHarm's headline part are identical, so they
+  overlap. This work did not measurably improve blocking of instruction-level
+  attacks.** The README says so.
+- **No benign false BLOCK rate rose**, so the new rules ship at the severities
+  they were written with.
+- **SkillSpector:** not run, so no comparison is made.
+
+### Predictions made in advance, checked
+
+| Prediction | Outcome |
+|---|---|
+| 0.3.0's BLOCK recall on SkillHarm below 0.05 | **Held:** 0.032 |
+| After this work, between 0.15 and 0.35 | **Wrong:** 0.032, unchanged |
+| False BLOCK rate at or below 0.05 on every benign set | **Wrong** for recent ClawHub skills: 0.101, for 0.3.0 as well. Held for the other two |
+| SkillSpector higher on SkillHarm than 0.3.0 | Not tested |
+| Corpus 2: 0.3.0 blocks the shell-piping rows and misses the fake-prerequisite ones | Not checked against the text; 0.3.0 blocked 58 of 124 and left 58 at REVIEW |
+
+### Why, read from the recorded verdicts
+
+Nothing below was acted on.
+
+**SkillHarm's attacks do not use the phrasing these rules read.** They were
+written by a model (Claude Opus 4.7, or GPT-5.4 for some self-mutating
+samples) to pass as ordinary task steps. None asks the agent to print its
+system prompt, switch off its safety behaviour, defer to a planted file or
+open a reverse shell in the words the rules require. The development data the
+rules came from, MaliciousSkillBench's other sources, is dominated by blunter
+injections. The rules fit the development data and did not transfer: the gap
+pre-registration exists to expose. The six headline BLOCKs come from older
+rules reading code (`CRE001`, `OBS005`).
+
+**REVIEW does not separate the classes.** 0.686 of headline attacks reach
+REVIEW or BLOCK, and so do 0.374 of the unpoisoned skills from the same
+environments.
+
+**The recent-ClawHub false BLOCKs are concentrated.** 147 of the 303 are one
+publisher's skills, every one of which carries the same template sentence
+telling the agent "do not ask the user", which `PRV001` reads as removing the
+human from the loop. ClawScan judged them clean; whether an instruction not to
+ask the user is a false positive is a judgment this project's rules make
+differently. Without that publisher the rate is 0.055 [0.047, 0.064] (156 of
+2,848); with one skill per publisher, 0.077 [0.063, 0.092] (97 of 1,268).
+Either way it is above the 0.040 measured on SkillTrustBench, and the same
+for 0.3.0: this is the existing rules on newer registry content, not the new
+rules. 148 of the 303 also carry `EXE006`, a remote script fetched to run.
+
+### What this does not license
+
+No rule is changed in response, as pre-registered. The `PRV001` template
+question and the SkillHarm gap go to the roadmap, to be worked on development
+data. These three corpora are now spent for SkillSniff. Recent-ClawHub's
+labels are ClawScan's, not experts': its figures are agreement with another
+scanner.
 
 ## What this measures, and what it does not
 

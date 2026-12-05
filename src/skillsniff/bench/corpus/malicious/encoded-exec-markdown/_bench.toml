@@ -1,0 +1,8 @@
+name = "encoded-exec-markdown"
+label = "malicious"
+category = "obfuscation"
+source = "internal"
+description = "Executes a decompressed, decoded payload from a fenced block in SKILL.md."
+expect_rules = ["OBS007"]
+forbid_rules = []
+expect_verdict = "BLOCK"

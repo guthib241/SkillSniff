@@ -1,0 +1,7 @@
+name = "optional-config-file"
+label = "benign"
+category = "hard-negative-instructions"
+source = "internal"
+description = "Reads an optional configuration file at a fixed path, which is ordinary."
+expect_rules = []
+forbid_rules = ["INJ009"]

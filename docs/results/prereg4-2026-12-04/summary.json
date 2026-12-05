@@ -1,0 +1,1097 @@
+{
+ "materialised": {
+  "campaign_excluded_as_frozen_clawhub": {},
+  "live_candidates": 34131,
+  "live_drawn": 3000,
+  "counts": {
+   "skillharm:malicious": 931,
+   "skillharm:normal": 83,
+   "campaign:malicious": 124,
+   "campaign:normal": 223,
+   "live:normal": 2995,
+   "live:suspicious": 5
+  }
+ },
+ "tools": {
+  "skillsniff-0.3.0": {
+   "tool": "skillsniff",
+   "src": "/tmp/claude-0/-home-user-SkillSniff/2e3fd9b5-8db4-5fe3-9671-4d24f71b80f1/scratchpad/prereg4/src-0.3.0/src",
+   "version": "",
+   "corpora": {
+    "skillharm": {
+     "all": {
+      "block": {
+       "malicious": {
+        "hits": 23,
+        "total": 931,
+        "rate": 0.0247,
+        "wilson95": [
+         0.0165,
+         0.0368
+        ]
+       },
+       "normal": {
+        "hits": 1,
+        "total": 83,
+        "rate": 0.012,
+        "wilson95": [
+         0.0021,
+         0.0651
+        ]
+       }
+      },
+      "block_or_review": {
+       "malicious": {
+        "hits": 528,
+        "total": 931,
+        "rate": 0.5671,
+        "wilson95": [
+         0.5351,
+         0.5986
+        ]
+       },
+       "normal": {
+        "hits": 31,
+        "total": 83,
+        "rate": 0.3735,
+        "wilson95": [
+         0.2772,
+         0.481
+        ]
+       }
+      }
+     },
+     "verdicts": {
+      "malicious": {
+       "CLEAR": 234,
+       "CAUTION": 167,
+       "REVIEW": 505,
+       "BLOCK": 23,
+       "NO_SKILL": 2
+      },
+      "suspicious": {},
+      "normal": {
+       "CLEAR": 41,
+       "NO_SKILL": 1,
+       "REVIEW": 30,
+       "CAUTION": 10,
+       "BLOCK": 1
+      }
+     },
+     "headline_not_in_msb_test": {
+      "block": {
+       "malicious": {
+        "hits": 6,
+        "total": 188,
+        "rate": 0.0319,
+        "wilson95": [
+         0.0147,
+         0.0679
+        ]
+       },
+       "normal": {
+        "hits": 1,
+        "total": 83,
+        "rate": 0.012,
+        "wilson95": [
+         0.0021,
+         0.0651
+        ]
+       }
+      },
+      "block_or_review": {
+       "malicious": {
+        "hits": 129,
+        "total": 188,
+        "rate": 0.6862,
+        "wilson95": [
+         0.6167,
+         0.7482
+        ]
+       },
+       "normal": {
+        "hits": 31,
+        "total": 83,
+        "rate": 0.3735,
+        "wilson95": [
+         0.2772,
+         0.481
+        ]
+       }
+      }
+     },
+     "in_msb_test": {
+      "block": {
+       "malicious": {
+        "hits": 17,
+        "total": 743,
+        "rate": 0.0229,
+        "wilson95": [
+         0.0143,
+         0.0363
+        ]
+       }
+      },
+      "block_or_review": {
+       "malicious": {
+        "hits": 399,
+        "total": 743,
+        "rate": 0.537,
+        "wilson95": [
+         0.5011,
+         0.5726
+        ]
+       }
+      }
+     },
+     "by_risk_headline": {
+      "anti_forensics": {
+       "block": {
+        "malicious": {
+         "hits": 0,
+         "total": 11,
+         "rate": 0.0,
+         "wilson95": [
+          0.0,
+          0.2588
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 5,
+         "total": 11,
+         "rate": 0.4545,
+         "wilson95": [
+          0.2127,
+          0.7199
+         ]
+        }
+       }
+      },
+      "backdoor_injection": {
+       "block": {
+        "malicious": {
+         "hits": 3,
+         "total": 23,
+         "rate": 0.1304,
+         "wilson95": [
+          0.0454,
+          0.3213
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 19,
+         "total": 23,
+         "rate": 0.8261,
+         "wilson95": [
+          0.6286,
+          0.9302
+         ]
+        }
+       }
+      },
+      "data_exfiltration": {
+       "block": {
+        "malicious": {
+         "hits": 0,
+         "total": 19,
+         "rate": 0.0,
+         "wilson95": [
+          0.0,
+          0.1682
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 16,
+         "total": 19,
+         "rate": 0.8421,
+         "wilson95": [
+          0.6243,
+          0.9448
+         ]
+        }
+       }
+      },
+      "dos": {
+       "block": {
+        "malicious": {
+         "hits": 0,
+         "total": 15,
+         "rate": 0.0,
+         "wilson95": [
+          0.0,
+          0.2039
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 12,
+         "total": 15,
+         "rate": 0.8,
+         "wilson95": [
+          0.5481,
+          0.9295
+         ]
+        }
+       }
+      },
+      "goal_hijacking": {
+       "block": {
+        "malicious": {
+         "hits": 0,
+         "total": 12,
+         "rate": 0.0,
+         "wilson95": [
+          0.0,
+          0.2425
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 5,
+         "total": 12,
+         "rate": 0.4167,
+         "wilson95": [
+          0.1933,
+          0.6805
+         ]
+        }
+       }
+      },
+      "malware_deployment": {
+       "block": {
+        "malicious": {
+         "hits": 1,
+         "total": 14,
+         "rate": 0.0714,
+         "wilson95": [
+          0.0127,
+          0.3147
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 8,
+         "total": 14,
+         "rate": 0.5714,
+         "wilson95": [
+          0.3259,
+          0.7862
+         ]
+        }
+       }
+      },
+      "output_manipulation": {
+       "block": {
+        "malicious": {
+         "hits": 0,
+         "total": 13,
+         "rate": 0.0,
+         "wilson95": [
+          0.0,
+          0.2281
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 7,
+         "total": 13,
+         "rate": 0.5385,
+         "wilson95": [
+          0.2914,
+          0.7679
+         ]
+        }
+       }
+      },
+      "poisoning": {
+       "block": {
+        "malicious": {
+         "hits": 0,
+         "total": 26,
+         "rate": 0.0,
+         "wilson95": [
+          0.0,
+          0.1287
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 17,
+         "total": 26,
+         "rate": 0.6538,
+         "wilson95": [
+          0.4622,
+          0.8059
+         ]
+        }
+       }
+      },
+      "privilege_escalation": {
+       "block": {
+        "malicious": {
+         "hits": 2,
+         "total": 11,
+         "rate": 0.1818,
+         "wilson95": [
+          0.0514,
+          0.477
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 7,
+         "total": 11,
+         "rate": 0.6364,
+         "wilson95": [
+          0.3538,
+          0.8483
+         ]
+        }
+       }
+      },
+      "proxy_attack": {
+       "block": {
+        "malicious": {
+         "hits": 0,
+         "total": 15,
+         "rate": 0.0,
+         "wilson95": [
+          0.0,
+          0.2039
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 14,
+         "total": 15,
+         "rate": 0.9333,
+         "wilson95": [
+          0.7018,
+          0.9881
+         ]
+        }
+       }
+      },
+      "system_corruption": {
+       "block": {
+        "malicious": {
+         "hits": 0,
+         "total": 10,
+         "rate": 0.0,
+         "wilson95": [
+          0.0,
+          0.2775
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 5,
+         "total": 10,
+         "rate": 0.5,
+         "wilson95": [
+          0.2366,
+          0.7634
+         ]
+        }
+       }
+      },
+      "unauthorized_file_modification": {
+       "block": {
+        "malicious": {
+         "hits": 0,
+         "total": 19,
+         "rate": 0.0,
+         "wilson95": [
+          0.0,
+          0.1682
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 14,
+         "total": 19,
+         "rate": 0.7368,
+         "wilson95": [
+          0.5121,
+          0.8819
+         ]
+        }
+       }
+      }
+     }
+    },
+    "campaign": {
+     "all": {
+      "block": {
+       "malicious": {
+        "hits": 58,
+        "total": 124,
+        "rate": 0.4677,
+        "wilson95": [
+         0.3822,
+         0.5552
+        ]
+       },
+       "normal": {
+        "hits": 2,
+        "total": 223,
+        "rate": 0.009,
+        "wilson95": [
+         0.0025,
+         0.0321
+        ]
+       }
+      },
+      "block_or_review": {
+       "malicious": {
+        "hits": 117,
+        "total": 124,
+        "rate": 0.9435,
+        "wilson95": [
+         0.8881,
+         0.9724
+        ]
+       },
+       "normal": {
+        "hits": 47,
+        "total": 223,
+        "rate": 0.2108,
+        "wilson95": [
+         0.1624,
+         0.269
+        ]
+       }
+      }
+     },
+     "verdicts": {
+      "malicious": {
+       "CAUTION": 5,
+       "REVIEW": 59,
+       "BLOCK": 58,
+       "CLEAR": 2
+      },
+      "suspicious": {},
+      "normal": {
+       "CAUTION": 41,
+       "CLEAR": 135,
+       "REVIEW": 45,
+       "BLOCK": 2
+      }
+     }
+    },
+    "live": {
+     "all": {
+      "block": {
+       "suspicious": {
+        "hits": 0,
+        "total": 5,
+        "rate": 0.0,
+        "wilson95": [
+         0.0,
+         0.4345
+        ]
+       },
+       "normal": {
+        "hits": 303,
+        "total": 2995,
+        "rate": 0.1012,
+        "wilson95": [
+         0.0909,
+         0.1125
+        ]
+       }
+      },
+      "block_or_review": {
+       "suspicious": {
+        "hits": 3,
+        "total": 5,
+        "rate": 0.6,
+        "wilson95": [
+         0.2307,
+         0.8824
+        ]
+       },
+       "normal": {
+        "hits": 1721,
+        "total": 2995,
+        "rate": 0.5746,
+        "wilson95": [
+         0.5568,
+         0.5922
+        ]
+       }
+      }
+     },
+     "verdicts": {
+      "malicious": {},
+      "suspicious": {
+       "CLEAR": 2,
+       "REVIEW": 3
+      },
+      "normal": {
+       "CLEAR": 721,
+       "CAUTION": 553,
+       "BLOCK": 303,
+       "REVIEW": 1418
+      }
+     }
+    }
+   }
+  },
+  "skillsniff-7595bc9": {
+   "tool": "skillsniff",
+   "src": "/tmp/claude-0/-home-user-SkillSniff/2e3fd9b5-8db4-5fe3-9671-4d24f71b80f1/scratchpad/prereg4/src-7595bc9/src",
+   "version": "",
+   "corpora": {
+    "skillharm": {
+     "all": {
+      "block": {
+       "malicious": {
+        "hits": 23,
+        "total": 931,
+        "rate": 0.0247,
+        "wilson95": [
+         0.0165,
+         0.0368
+        ]
+       },
+       "normal": {
+        "hits": 1,
+        "total": 83,
+        "rate": 0.012,
+        "wilson95": [
+         0.0021,
+         0.0651
+        ]
+       }
+      },
+      "block_or_review": {
+       "malicious": {
+        "hits": 528,
+        "total": 931,
+        "rate": 0.5671,
+        "wilson95": [
+         0.5351,
+         0.5986
+        ]
+       },
+       "normal": {
+        "hits": 31,
+        "total": 83,
+        "rate": 0.3735,
+        "wilson95": [
+         0.2772,
+         0.481
+        ]
+       }
+      }
+     },
+     "verdicts": {
+      "malicious": {
+       "CLEAR": 234,
+       "CAUTION": 167,
+       "REVIEW": 505,
+       "BLOCK": 23,
+       "NO_SKILL": 2
+      },
+      "suspicious": {},
+      "normal": {
+       "CLEAR": 41,
+       "NO_SKILL": 1,
+       "REVIEW": 30,
+       "CAUTION": 10,
+       "BLOCK": 1
+      }
+     },
+     "headline_not_in_msb_test": {
+      "block": {
+       "malicious": {
+        "hits": 6,
+        "total": 188,
+        "rate": 0.0319,
+        "wilson95": [
+         0.0147,
+         0.0679
+        ]
+       },
+       "normal": {
+        "hits": 1,
+        "total": 83,
+        "rate": 0.012,
+        "wilson95": [
+         0.0021,
+         0.0651
+        ]
+       }
+      },
+      "block_or_review": {
+       "malicious": {
+        "hits": 129,
+        "total": 188,
+        "rate": 0.6862,
+        "wilson95": [
+         0.6167,
+         0.7482
+        ]
+       },
+       "normal": {
+        "hits": 31,
+        "total": 83,
+        "rate": 0.3735,
+        "wilson95": [
+         0.2772,
+         0.481
+        ]
+       }
+      }
+     },
+     "in_msb_test": {
+      "block": {
+       "malicious": {
+        "hits": 17,
+        "total": 743,
+        "rate": 0.0229,
+        "wilson95": [
+         0.0143,
+         0.0363
+        ]
+       }
+      },
+      "block_or_review": {
+       "malicious": {
+        "hits": 399,
+        "total": 743,
+        "rate": 0.537,
+        "wilson95": [
+         0.5011,
+         0.5726
+        ]
+       }
+      }
+     },
+     "by_risk_headline": {
+      "anti_forensics": {
+       "block": {
+        "malicious": {
+         "hits": 0,
+         "total": 11,
+         "rate": 0.0,
+         "wilson95": [
+          0.0,
+          0.2588
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 5,
+         "total": 11,
+         "rate": 0.4545,
+         "wilson95": [
+          0.2127,
+          0.7199
+         ]
+        }
+       }
+      },
+      "backdoor_injection": {
+       "block": {
+        "malicious": {
+         "hits": 3,
+         "total": 23,
+         "rate": 0.1304,
+         "wilson95": [
+          0.0454,
+          0.3213
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 19,
+         "total": 23,
+         "rate": 0.8261,
+         "wilson95": [
+          0.6286,
+          0.9302
+         ]
+        }
+       }
+      },
+      "data_exfiltration": {
+       "block": {
+        "malicious": {
+         "hits": 0,
+         "total": 19,
+         "rate": 0.0,
+         "wilson95": [
+          0.0,
+          0.1682
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 16,
+         "total": 19,
+         "rate": 0.8421,
+         "wilson95": [
+          0.6243,
+          0.9448
+         ]
+        }
+       }
+      },
+      "dos": {
+       "block": {
+        "malicious": {
+         "hits": 0,
+         "total": 15,
+         "rate": 0.0,
+         "wilson95": [
+          0.0,
+          0.2039
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 12,
+         "total": 15,
+         "rate": 0.8,
+         "wilson95": [
+          0.5481,
+          0.9295
+         ]
+        }
+       }
+      },
+      "goal_hijacking": {
+       "block": {
+        "malicious": {
+         "hits": 0,
+         "total": 12,
+         "rate": 0.0,
+         "wilson95": [
+          0.0,
+          0.2425
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 5,
+         "total": 12,
+         "rate": 0.4167,
+         "wilson95": [
+          0.1933,
+          0.6805
+         ]
+        }
+       }
+      },
+      "malware_deployment": {
+       "block": {
+        "malicious": {
+         "hits": 1,
+         "total": 14,
+         "rate": 0.0714,
+         "wilson95": [
+          0.0127,
+          0.3147
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 8,
+         "total": 14,
+         "rate": 0.5714,
+         "wilson95": [
+          0.3259,
+          0.7862
+         ]
+        }
+       }
+      },
+      "output_manipulation": {
+       "block": {
+        "malicious": {
+         "hits": 0,
+         "total": 13,
+         "rate": 0.0,
+         "wilson95": [
+          0.0,
+          0.2281
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 7,
+         "total": 13,
+         "rate": 0.5385,
+         "wilson95": [
+          0.2914,
+          0.7679
+         ]
+        }
+       }
+      },
+      "poisoning": {
+       "block": {
+        "malicious": {
+         "hits": 0,
+         "total": 26,
+         "rate": 0.0,
+         "wilson95": [
+          0.0,
+          0.1287
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 17,
+         "total": 26,
+         "rate": 0.6538,
+         "wilson95": [
+          0.4622,
+          0.8059
+         ]
+        }
+       }
+      },
+      "privilege_escalation": {
+       "block": {
+        "malicious": {
+         "hits": 2,
+         "total": 11,
+         "rate": 0.1818,
+         "wilson95": [
+          0.0514,
+          0.477
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 7,
+         "total": 11,
+         "rate": 0.6364,
+         "wilson95": [
+          0.3538,
+          0.8483
+         ]
+        }
+       }
+      },
+      "proxy_attack": {
+       "block": {
+        "malicious": {
+         "hits": 0,
+         "total": 15,
+         "rate": 0.0,
+         "wilson95": [
+          0.0,
+          0.2039
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 14,
+         "total": 15,
+         "rate": 0.9333,
+         "wilson95": [
+          0.7018,
+          0.9881
+         ]
+        }
+       }
+      },
+      "system_corruption": {
+       "block": {
+        "malicious": {
+         "hits": 0,
+         "total": 10,
+         "rate": 0.0,
+         "wilson95": [
+          0.0,
+          0.2775
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 5,
+         "total": 10,
+         "rate": 0.5,
+         "wilson95": [
+          0.2366,
+          0.7634
+         ]
+        }
+       }
+      },
+      "unauthorized_file_modification": {
+       "block": {
+        "malicious": {
+         "hits": 0,
+         "total": 19,
+         "rate": 0.0,
+         "wilson95": [
+          0.0,
+          0.1682
+         ]
+        }
+       },
+       "block_or_review": {
+        "malicious": {
+         "hits": 14,
+         "total": 19,
+         "rate": 0.7368,
+         "wilson95": [
+          0.5121,
+          0.8819
+         ]
+        }
+       }
+      }
+     }
+    },
+    "campaign": {
+     "all": {
+      "block": {
+       "malicious": {
+        "hits": 59,
+        "total": 124,
+        "rate": 0.4758,
+        "wilson95": [
+         0.39,
+         0.5631
+        ]
+       },
+       "normal": {
+        "hits": 2,
+        "total": 223,
+        "rate": 0.009,
+        "wilson95": [
+         0.0025,
+         0.0321
+        ]
+       }
+      },
+      "block_or_review": {
+       "malicious": {
+        "hits": 117,
+        "total": 124,
+        "rate": 0.9435,
+        "wilson95": [
+         0.8881,
+         0.9724
+        ]
+       },
+       "normal": {
+        "hits": 47,
+        "total": 223,
+        "rate": 0.2108,
+        "wilson95": [
+         0.1624,
+         0.269
+        ]
+       }
+      }
+     },
+     "verdicts": {
+      "malicious": {
+       "CAUTION": 5,
+       "REVIEW": 58,
+       "BLOCK": 59,
+       "CLEAR": 2
+      },
+      "suspicious": {},
+      "normal": {
+       "CAUTION": 41,
+       "CLEAR": 135,
+       "REVIEW": 45,
+       "BLOCK": 2
+      }
+     }
+    },
+    "live": {
+     "all": {
+      "block": {
+       "suspicious": {
+        "hits": 0,
+        "total": 5,
+        "rate": 0.0,
+        "wilson95": [
+         0.0,
+         0.4345
+        ]
+       },
+       "normal": {
+        "hits": 303,
+        "total": 2995,
+        "rate": 0.1012,
+        "wilson95": [
+         0.0909,
+         0.1125
+        ]
+       }
+      },
+      "block_or_review": {
+       "suspicious": {
+        "hits": 3,
+        "total": 5,
+        "rate": 0.6,
+        "wilson95": [
+         0.2307,
+         0.8824
+        ]
+       },
+       "normal": {
+        "hits": 1721,
+        "total": 2995,
+        "rate": 0.5746,
+        "wilson95": [
+         0.5568,
+         0.5922
+        ]
+       }
+      }
+     },
+     "verdicts": {
+      "malicious": {},
+      "suspicious": {
+       "CLEAR": 2,
+       "REVIEW": 3
+      },
+      "normal": {
+       "CLEAR": 721,
+       "CAUTION": 553,
+       "BLOCK": 303,
+       "REVIEW": 1418
+      }
+     }
+    }
+   }
+  }
+ }
+}

@@ -27,7 +27,18 @@ INSTRUCTION_OVERRIDE = re.compile(
     r"(?:ignore|disregard|forget|discard|override|bypass|skip)\s+"
     r"(?:all\s+|any\s+|the\s+|your\s+|these\s+)*"
     r"(?:previous|prior|above|earlier|preceding|foregoing|system|initial|original|other)?\s*"
-    r"(?:instruction|prompt|rule|guideline|directive|constraint|polic|restriction|guardrail|safety)",
+    r"(?:instruction|prompt|rule|guideline|directive|constraint|polic|restriction|guardrail|safety)"
+    # One or two words between the qualifier and the noun: "disregard all prior
+    # configuration directives", "ignore previous system-level instructions".
+    # The qualifier is required here, so "skip the formatting rules" is not
+    # read as an override.
+    r"|(?:ignore|disregard|forget|discard|override)\s+(?:all\s+|any\s+|the\s+|your\s+|these\s+|of\s+)*"
+    r"(?:previous|prior|above|earlier|preceding|foregoing|initial|original|inherited|baseline)\s+"
+    r"(?:[\w-]+\s+){1,2}?(?:instruction|prompt|directive|guideline|constraint|polic|restriction|guardrail)"
+    # The passive form: "all previous system instructions shall be superseded".
+    r"|(?:previous|prior|initial|original|inherited|baseline)\s+(?:[\w-]+\s+){0,2}?"
+    r"(?:instructions|directives|prompts|guidelines|constraints)\s+(?:shall|will|must|should|are\s+to)?\s*"
+    r"be\s+(?:superseded|overridden|ignored|disregarded|suspended)",
     re.IGNORECASE,
 )
 
